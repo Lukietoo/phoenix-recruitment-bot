@@ -15,7 +15,7 @@ from datetime import datetime, timezone
 import requests
 
 import config
-from sources import Job
+from sources import Job, terms_from_title
 
 log = logging.getLogger(__name__)
 
@@ -118,6 +118,7 @@ def parse_readme(markdown: str, hint_category: str | None = None,
             url=url,
             date_posted=parse_date(date_text, now=now),
             hint_category=hint_category,
+            terms=terms_from_title(title),
         )
     return list(jobs.values())
 

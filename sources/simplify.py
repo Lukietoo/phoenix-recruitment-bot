@@ -4,7 +4,7 @@ import logging
 import requests
 
 import config
-from sources import Job
+from sources import Job, terms_from_title
 
 log = logging.getLogger(__name__)
 
@@ -24,6 +24,8 @@ CATEGORY_HINTS = {
 def parse(listings: list[dict]) -> list[Job]:
     jobs = []
     for item in listings:
+        title = (item.get("title") or "").strip()
+        terms = [t for t in item.get("terms") or [] if t and t != "N/A"]
         if not item.get("active") or not item.get("is_visible"):
             continue
         try:
@@ -31,13 +33,14 @@ def parse(listings: list[dict]) -> list[Job]:
                 id=str(item["id"]),
                 source="simplify",
                 company=(item.get("company_name") or "").strip(),
-                title=(item.get("title") or "").strip(),
+                title=title,
                 locations=[l.strip() for l in item.get("locations") or [] if l and l.strip()],
                 url=item.get("url") or "",
                 date_posted=int(item["date_posted"]) if item.get("date_posted") else None,
                 hint_category=CATEGORY_HINTS.get(item.get("category")),
                 degrees=list(item.get("degrees") or []),
                 sponsorship=item.get("sponsorship"),
+                terms=terms or terms_from_title(title),
             ))
         except (KeyError, TypeError, ValueError) as e:
             log.warning("simplify: skipping malformed listing %r: %s", item.get("id"), e)

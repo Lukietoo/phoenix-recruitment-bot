@@ -21,6 +21,14 @@ def format_locations(locations: list[str], limit: int = 3) -> str:
     return f"{shown} +{extra} more" if extra > 0 else shown
 
 
+def format_terms(terms: list[str], limit: int = 3) -> str:
+    if not terms:
+        return "Not listed"
+    extra = len(terms) - limit
+    shown = ", ".join(terms[:limit])
+    return f"{shown} +{extra} more" if extra > 0 else shown
+
+
 def format_posted(date_posted: int | None, now: float | None = None) -> str:
     if date_posted is None:
         return "Unknown"
@@ -48,6 +56,7 @@ def build_message(job: Job, category: str, job_label: str = "Internship",
                  "text": f"*Location*\n{_esc(format_locations(job.locations))}"},
                 {"type": "mrkdwn",
                  "text": f"*Date Posted*\n{format_posted(job.date_posted, now)}"},
+                {"type": "mrkdwn", "text": f"*Term*\n{_esc(format_terms(job.terms))}"},
             ],
         },
         {

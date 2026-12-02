@@ -18,7 +18,8 @@ import config
 import filters
 import state
 from classify import classify, target_categories
-from slack_post import SlackPoster, build_message, format_locations, format_posted
+from slack_post import (SlackPoster, build_message, format_locations,
+                        format_posted, format_terms)
 from sources import Job, fetch_source
 
 log = logging.getLogger("bot")
@@ -167,7 +168,8 @@ def print_plan(profile: dict, plan: dict, stats: dict, now: float) -> None:
         for c in items:
             j = c.job
             print(f"  - {j.title} — {j.company} | {format_locations(j.locations)}"
-                  f" | {format_posted(j.date_posted, now)} | {j.source}")
+                  f" | {format_posted(j.date_posted, now)} | {format_terms(j.terms)}"
+                  f" | {j.source}")
     print(f"\nOverflow (would post next run): {stats['overflow']}")
     print("=" * 70)
 
