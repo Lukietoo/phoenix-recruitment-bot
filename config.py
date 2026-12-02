@@ -1,0 +1,111 @@
+"""All tunable settings live here: channels, sources, firm lists, limits."""
+
+# ---------------------------------------------------------------------------
+# Categories and channels
+# ---------------------------------------------------------------------------
+# Internal category keys. classify.py returns one of these.
+PROGRAMS = "programs"
+TECH = "tech"
+BUSINESS = "business"
+CONSULTING = "consulting"
+HUMANITIES = "humanities"
+
+CATEGORIES = [PROGRAMS, TECH, BUSINESS, CONSULTING, HUMANITIES]
+
+# Human-readable labels used in the message context line.
+CATEGORY_LABELS = {
+    PROGRAMS: "Programs",
+    TECH: "CS / Engineering / Tech",
+    BUSINESS: "Business / Finance / Banking",
+    CONSULTING: "Consulting",
+    HUMANITIES: "Humanities / Healthcare / Medicine",
+}
+
+# ---------------------------------------------------------------------------
+# Profiles: one per job type. Full-time later = add a "fulltime" profile with
+# its own sources and channel names.
+# ---------------------------------------------------------------------------
+JOBRIGHT_INTERN_REPOS = {
+    # repo name -> category hint
+    "2026-Software-Engineer-Internship": TECH,
+    "2026-Data-Analysis-Internship": TECH,
+    "2026-Business-Analyst-Internship": BUSINESS,
+    "2026-Consultant-Internship": CONSULTING,
+    "2026-Product-Management-Internship": TECH,
+    "2026-Marketing-Internship": BUSINESS,
+    "2026-Design-Internship": TECH,
+    "2026-Public-Sector-Internship": HUMANITIES,
+}
+
+PROFILES = {
+    "intern": {
+        "label": "Internship",  # shown as "[Internship] ..." in posts
+        "channels": {
+            PROGRAMS: "intern-programs",
+            TECH: "intern-cs-engineering-tech",
+            BUSINESS: "intern-business-finance-banking",
+            CONSULTING: "intern-consulting",
+            HUMANITIES: "intern-humanities-healthcare-medicine",
+        },
+        "sources": [
+            ("simplify", {
+                "url": "https://raw.githubusercontent.com/SimplifyJobs/"
+                       "Summer2027-Internships/dev/.github/scripts/listings.json",
+            }),
+            ("jobright", {"repos": JOBRIGHT_INTERN_REPOS}),
+        ],
+    },
+}
+
+ACTIVE_PROFILES = ["intern"]
+
+# ---------------------------------------------------------------------------
+# Firms
+# ---------------------------------------------------------------------------
+# Consulting firms: used only for sorting (rule 0 in classify.py).
+# Each entry is a canonical name plus extra aliases. Matching is whole-word
+# on a normalized company name (lowercase, punctuation removed).
+CONSULTING_FIRMS = {
+    "McKinsey": ["mckinsey"],
+    "BCG": ["bcg", "boston consulting group"],
+    "Bain": ["bain", "bain & company", "bain and company"],
+    "Deloitte": ["deloitte"],
+    "PwC": ["pwc", "pricewaterhousecoopers"],
+    "EY": ["ey", "ernst & young", "ernst and young"],
+    "KPMG": ["kpmg"],
+    "Accenture": ["accenture"],
+    "Oliver Wyman": ["oliver wyman"],
+    "L.E.K.": ["lek", "lek consulting"],
+    "Kearney": ["kearney", "at kearney"],
+    "Booz Allen": ["booz allen"],
+    "Strategy&": ["strategy&", "strategy &"],
+    "Alvarez & Marsal": ["alvarez & marsal", "alvarez and marsal"],
+    "ZS": ["zs", "zs associates"],
+    "Guidehouse": ["guidehouse"],
+    "Huron": ["huron consulting", "huron"],
+    "Putnam": ["putnam associates", "putnam"],
+    "Trinity Life Sciences": ["trinity life sciences"],
+    "Clarion": ["clarion healthcare", "clarion"],
+}
+
+# Companies that share a name with a firm above but are not consulting firms.
+CONSULTING_FIRM_EXCLUDES = [
+    "bain capital",
+    "putnam investments",
+    "clarion partners",
+    "huron valley",
+]
+
+# Sponsor companies: their jobs ALSO post to the consulting channel.
+# Add names as they appear in the feeds (case-insensitive, whole-word match).
+SPONSORS: list[str] = []
+
+# ---------------------------------------------------------------------------
+# Limits and state
+# ---------------------------------------------------------------------------
+MAX_AGE_DAYS = 14              # skip jobs posted longer ago than this
+SEEN_PRUNE_DAYS = 90           # forget seen keys older than this
+MAX_POSTS_PER_CHANNEL = 25     # per run; overflow posts next run
+POST_DELAY_SECONDS = 1.1       # pause between Slack posts
+HTTP_TIMEOUT_SECONDS = 60
+SEEN_FILE = "seen.json"

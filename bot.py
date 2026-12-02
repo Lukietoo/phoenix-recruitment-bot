@@ -1,0 +1,226 @@
+"""Phoenix Opportunities Bot: post new internship listings to Slack.
+
+Env vars:
+  SLACK_BOT_TOKEN  xoxb- token (required unless DRY_RUN=1)
+  DRY_RUN=1        print what would post; don't post or touch seen.json
+  TEST_CHANNEL     send every post to this channel instead of the real ones.
+                   Skips first-run seeding and never writes seen.json.
+  MAX_POSTS        cap on total posts this run (default: 5 with TEST_CHANNEL)
+"""
+import logging
+import os
+import sys
+import time
+from collections import defaultdict
+from dataclasses import dataclass
+
+import config
+import filters
+import state
+from classify import classify, target_categories
+from slack_post import SlackPoster, build_message, format_locations, format_posted
+from sources import Job, fetch_source
+
+log = logging.getLogger("bot")
+
+
+@dataclass
+class Candidate:
+    job: Job
+    keys: list[str]                   # dedup keys, one per location
+    category: str | None = None       # set if the job passed the filters
+    reject_reason: str | None = None  # set if a filter dropped it
+
+
+def load_dotenv(path: str = ".env") -> None:
+    """Minimal .env loader for local runs (Actions uses repo secrets)."""
+    if not os.path.exists(path):
+        return
+    with open(path) as f:
+        for line in f:
+            line = line.strip()
+            if not line or line.startswith("#") or "=" not in line:
+                continue
+            k, v = line.split("=", 1)
+            os.environ.setdefault(k.strip(), v.strip().strip('"').strip("'"))
+
+
+def fetch_all(profile: dict) -> tuple[list[Job], int]:
+    """Fetch every source in the profile. Returns (jobs, failed_source_count)."""
+    jobs, failed = [], 0
+    for name, options in profile["sources"]:
+        try:
+            got = fetch_source(name, options)
+            log.info("%s: %d listings", name, len(got))
+            jobs.extend(got)
+        except Exception as e:  # noqa: BLE001 - one source failing is OK
+            log.error("source %s failed: %s", name, e)
+            failed += 1
+    return jobs, failed
+
+
+def evaluate(jobs: list[Job], now: float) -> list[Candidate]:
+    """Dedup within the run, then filter and classify. Earlier sources win
+    (Simplify is listed first, so its copy is kept)."""
+    out, taken = [], set()
+    for job in jobs:
+        keys = state.dedup_keys(job)
+        if any(k in taken for k in keys):
+            continue
+        taken.update(keys)
+        reason = filters.reject_reason(job, now=now)
+        out.append(Candidate(job, keys, None if reason else classify(job), reason))
+    return out
+
+
+def mark_seen(seen: dict[str, int], c: Candidate, now: float) -> None:
+    for k in c.keys:
+        seen.setdefault(k, int(now))
+
+
+def _sort_key(c: Candidate):
+    # oldest first; unknown dates last
+    return (c.job.date_posted is None, c.job.date_posted or 0)
+
+
+def run_profile(profile: dict, seen: dict[str, int], *, now: float,
+                first_run: bool, dry_run: bool, test_channel: str | None,
+                poster: SlackPoster | None, max_posts: int | None) -> dict:
+    jobs, failed_sources = fetch_all(profile)
+    if failed_sources == len(profile["sources"]):
+        raise RuntimeError("every source failed")
+    if first_run and failed_sources and not dry_run and not test_channel:
+        # Seeding without a source would make it flood the channels later.
+        raise RuntimeError("a source failed on the first run; not seeding")
+
+    cands = [c for c in evaluate(jobs, now)
+             if not any(k in seen for k in c.keys)]
+    rejected = [c for c in cands if c.reject_reason]
+    new = sorted((c for c in cands if c.category), key=_sort_key)
+    log.info("%d new jobs pass filters, %d new jobs filtered out",
+             len(new), len(rejected))
+
+    stats = {"posted": 0, "failed": 0, "overflow": 0, "seeded": 0,
+             "failed_sources": failed_sources}
+    if not dry_run and not test_channel:
+        for c in rejected:  # never re-check filtered-out jobs
+            mark_seen(seen, c, now)
+
+    if first_run and not test_channel:
+        if dry_run:
+            print(f"\nFIRST RUN: a real run would record {len(new)} passing "
+                  f"jobs as seen and post nothing. Showing what a normal run "
+                  f"would post instead.\n")
+        else:
+            for c in new:
+                mark_seen(seen, c, now)
+            stats["seeded"] = len(new)
+            log.info("first run: seeded %d jobs, posted nothing", len(new))
+            return stats
+
+    channels = profile["channels"]
+    per_channel = defaultdict(int)
+    plan: dict[str, list[Candidate]] = defaultdict(list)
+    total = 0
+    for c in new:
+        targets = [channels[cat] for cat in target_categories(c.job, c.category)]
+        if any(per_channel[ch] >= config.MAX_POSTS_PER_CHANNEL for ch in targets) \
+                or (max_posts is not None and total >= max_posts):
+            stats["overflow"] += 1  # stays unseen; posts next run
+            continue
+        for ch in targets:
+            per_channel[ch] += 1
+        total += 1
+
+        if dry_run:
+            for ch in targets:
+                plan[ch].append(c)
+            continue
+
+        results = []
+        for cat in target_categories(c.job, c.category):
+            blocks, text = build_message(c.job, cat, profile["label"], now=now)
+            results.append(poster.post(test_channel or channels[cat], blocks, text))
+            if not results[0]:
+                break  # main post failed; leave unseen and retry next run
+        if results[0]:
+            # Main post is up. Mark seen even if a sponsor cross-post failed,
+            # otherwise the main channel would get a duplicate next run.
+            stats["posted"] += 1
+            if not test_channel:
+                mark_seen(seen, c, now)
+        if not all(results):
+            stats["failed"] += 1
+
+    if dry_run:
+        print_plan(profile, plan, stats, now)
+    return stats
+
+
+def print_plan(profile: dict, plan: dict, stats: dict, now: float) -> None:
+    print("=" * 70)
+    print(f"DRY RUN — would post (cap {config.MAX_POSTS_PER_CHANNEL}/channel):")
+    for cat in config.CATEGORIES:
+        ch = profile["channels"][cat]
+        items = plan.get(ch, [])
+        print(f"\n#{ch}: {len(items)}")
+        for c in items:
+            j = c.job
+            print(f"  - {j.title} — {j.company} | {format_locations(j.locations)}"
+                  f" | {format_posted(j.date_posted, now)} | {j.source}")
+    print(f"\nOverflow (would post next run): {stats['overflow']}")
+    print("=" * 70)
+
+
+def main() -> int:
+    logging.basicConfig(level=logging.INFO,
+                        format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+    load_dotenv()
+    dry_run = os.environ.get("DRY_RUN", "") not in ("", "0", "false")
+    test_channel = os.environ.get("TEST_CHANNEL", "").strip().lstrip("#") or None
+    max_posts = os.environ.get("MAX_POSTS")
+    max_posts = int(max_posts) if max_posts else (5 if test_channel else None)
+    now = time.time()
+
+    raw_seen = state.load_seen()
+    first_run = not raw_seen
+    seen = state.prune(raw_seen, now)
+
+    poster = None
+    if not dry_run:
+        token = os.environ.get("SLACK_BOT_TOKEN")
+        if not token:
+            log.error("SLACK_BOT_TOKEN is not set")
+            return 2
+        from slack_sdk import WebClient
+        poster = SlackPoster(WebClient(token=token))
+    if test_channel:
+        log.info("TEST_CHANNEL=%s: all posts go there; seen.json untouched; "
+                 "max %s posts", test_channel, max_posts)
+
+    exit_code = 0
+    try:
+        for name in config.ACTIVE_PROFILES:
+            try:
+                stats = run_profile(
+                    config.PROFILES[name], seen, now=now, first_run=first_run,
+                    dry_run=dry_run, test_channel=test_channel, poster=poster,
+                    max_posts=max_posts)
+            except RuntimeError as e:
+                log.error("profile %s: %s", name, e)
+                exit_code = 1
+                continue
+            log.info("profile %s: %s", name, stats)
+            if stats["failed_sources"]:
+                print("::warning::a source failed this run; see log")
+            if stats["failed"]:
+                exit_code = 1
+    finally:
+        if not dry_run and not test_channel:
+            state.save_seen(seen)
+            log.info("saved %d seen keys", len(seen))
+    return exit_code
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,128 @@
+# Phoenix Opportunities Bot
+
+Posts new US internship listings into Phoenix Consulting Group's Slack, one
+message per job, sorted into 5 channels. Runs every 30 minutes on GitHub
+Actions. It never posts the same job twice.
+
+| Category | Channel |
+|---|---|
+| Programs (fellowships, rotational, early career…) | `#intern-programs` |
+| CS / Engineering / Tech | `#intern-cs-engineering-tech` |
+| Business / Finance / Banking | `#intern-business-finance-banking` |
+| Consulting | `#intern-consulting` |
+| Humanities / Healthcare / Medicine | `#intern-humanities-healthcare-medicine` |
+
+Channel names live in `config.py` (`PROFILES["intern"]["channels"]`). To rename a
+channel, change it there.
+
+## How it works
+
+1. **Fetch** listings from two public GitHub feeds:
+   - [SimplifyJobs Summer2027-Internships](https://github.com/SimplifyJobs/Summer2027-Internships)
+     (`listings.json`, active + visible only)
+   - Jobright (what intern-list.com uses): the job table in each
+     `jobright-ai/2026-*-Internship` README. These only list the last 7 days.
+   If one source fails, the bot logs it and continues with the other.
+2. **Filter** (`filters.py`): US only (any US location counts), no
+   advanced-degree-only roles, nothing posted more than 14 days ago.
+3. **Classify** (`classify.py`): first matching rule wins:
+   consulting firm → programs → humanities/healthcare → consulting → business →
+   tech → source hint → programs. Keyword lists are at the top of the file.
+4. **Dedup** (`state.py`, `seen.json`): a job's key is
+   `company | title | city`, normalized so the same job from both feeds posts once
+   (the Simplify copy wins because it has real dates). Filtered-out jobs are
+   recorded too. Keys older than 90 days are pruned.
+5. **Post** (`slack_post.py`): oldest first, at most 25 per channel per run (the
+   rest post next run), 1.1 s between posts, one retry on rate limits. A job
+   is only marked seen after its post succeeds.
+
+The **first run** (empty `seen.json`) records everything currently in the feeds
+and posts nothing, so the channels don't get flooded.
+
+## Setup
+
+### 1. Create the Slack app (workspace admin)
+
+1. Go to <https://api.slack.com/apps> → **Create New App** → **From scratch**.
+   Name it (e.g. "Phoenix Opportunities") and pick the Phoenix workspace.
+2. In the sidebar, open **OAuth & Permissions**. Under **Scopes → Bot Token
+   Scopes**, add:
+   - `chat:write`: post messages
+   - `chat:write.public`: post to public channels without being invited
+3. At the top of the same page, click **Install to Workspace** → **Allow**.
+4. Copy the **Bot User OAuth Token** (starts with `xoxb-`). Treat it like a
+   password.
+5. Optional: under **Basic Information → Display Information**, set an icon and
+   description.
+6. Create the 5 channels (public). If you make any of them private, invite the
+   bot to it with `/invite @Phoenix Opportunities`.
+
+### 2. Add the token to GitHub
+
+Repo → **Settings → Secrets and variables → Actions → New repository secret**:
+name `SLACK_BOT_TOKEN`, value the `xoxb-` token.
+
+### 3. Turn it on
+
+The workflow (`.github/workflows/post-jobs.yml`) runs every 30 minutes and can
+also be started by hand from the **Actions** tab (**Post new internships → Run
+workflow**, with an optional dry-run checkbox). After each run it commits the
+updated `seen.json`.
+
+The first scheduled run seeds `seen.json` and posts nothing. New jobs start
+appearing from the second run on.
+
+> GitHub disables scheduled workflows after 60 days without repo activity. The
+> bot commits `seen.json` almost every run, which counts as activity.
+
+## Running locally
+
+```bash
+python3 -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+cp .env.example .env   # then paste your xoxb- token into .env
+```
+
+| Command | What it does |
+|---|---|
+| `DRY_RUN=1 python bot.py` | Prints what would post to each channel, with counts. Posts nothing and doesn't touch `seen.json`. |
+| `TEST_CHANNEL=bot-test python bot.py` | Sends posts to `#bot-test` instead of the real channels (max 5, change with `MAX_POSTS=`). Skips first-run seeding and never writes `seen.json`, so the real channels still get these jobs. |
+| `python bot.py` | A real run, same as GitHub Actions. |
+| `python report.py` | Live volume report: 10 samples per channel, average jobs/day per channel, and consulting titles that landed elsewhere. |
+| `python -m pytest -q` | Runs the tests (no network). |
+
+## Configuration (`config.py`)
+
+- `PROFILES`: channels and sources per job type. Full-time later = add a
+  `"fulltime"` profile with its own sources and channels, then add it to
+  `ACTIVE_PROFILES`.
+- `CONSULTING_FIRMS`: firms whose jobs go to `#intern-consulting` (unless the
+  title is clearly tech, e.g. "Software Engineer"). `CONSULTING_FIRM_EXCLUDES`
+  blocks look-alikes such as Bain Capital.
+- `SPONSORS`: club sponsors. Their jobs also post to `#intern-consulting`.
+- `MAX_AGE_DAYS`, `MAX_POSTS_PER_CHANNEL`, `SEEN_PRUNE_DAYS`, `POST_DELAY_SECONDS`.
+
+To change sorting, edit `KEYWORDS` / `EXCLUDE_PHRASES` in `classify.py` and add a
+case to `tests/test_classify.py`.
+
+## Resetting
+
+- **Re-post a job:** delete its lines from `seen.json` and commit.
+- **Start over without flooding:** set `seen.json` to `{}`. The next run seeds again.
+
+## Files
+
+```
+bot.py              entry point: fetch → filter → classify → dedup → post
+sources/            one adapter per feed, all returning the Job dataclass
+  simplify.py
+  jobright.py
+filters.py          US / degree / age filters
+classify.py         category rules and keyword lists
+slack_post.py       Block Kit message + posting with rate limiting
+state.py            seen.json + dedup keys
+config.py           channels, sources, firm lists, limits
+report.py           live volume report (dev tool)
+seen.json           state, committed by the workflow
+tests/              pytest (fixtures/ has a saved Jobright README)
+```
