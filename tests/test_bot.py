@@ -158,7 +158,7 @@ def test_message_format():
     assert blocks[0]["text"]["text"] == (
         "*<https://example.com/apply|[Internship] Strategy &lt;Intern&gt; — A&amp;B>*")
     fields = [f["text"] for f in blocks[1]["fields"]]
-    assert fields[1] == "*Location*\nNYC; SF; LA +2 more"
+    assert fields[1] == "*Location*\nNew York, NY; San Francisco, CA; Los Angeles, CA +2 more"
     assert fields[2] == "*Date Posted*\nPosted 3d ago"
     assert blocks[2]["elements"][0]["url"] == j.url
     assert blocks[3]["elements"][0]["text"] == "Source: SimplifyJobs • Consulting"

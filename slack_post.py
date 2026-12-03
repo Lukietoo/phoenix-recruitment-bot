@@ -13,10 +13,22 @@ def _esc(text: str) -> str:
     return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 
 
+# Simplify's city shorthands, spelled out ("LA" could read as Louisiana).
+CITY_SHORTHAND = {
+    "NYC": "New York, NY", "SF": "San Francisco, CA", "LA": "Los Angeles, CA",
+    "South SF": "South San Francisco, CA",
+}
+
+
+def _link_url(url: str) -> str:
+    """Characters that would break Slack's <url|text> link syntax."""
+    return url.replace(" ", "%20").replace("|", "%7C").replace("<", "%3C").replace(">", "%3E")
+
+
 def format_locations(locations: list[str], limit: int = 3) -> str:
     if not locations:
         return "Unknown"
-    shown = "; ".join(locations[:limit])
+    shown = "; ".join(CITY_SHORTHAND.get(l, l) for l in locations[:limit])
     extra = len(locations) - limit
     return f"{shown} +{extra} more" if extra > 0 else shown
 
@@ -46,7 +58,7 @@ def build_message(job: Job, category: str, job_label: str = "Internship",
     blocks = [
         {
             "type": "section",
-            "text": {"type": "mrkdwn", "text": f"*<{job.url}|{_esc(headline)}>*"},
+            "text": {"type": "mrkdwn", "text": f"*<{_link_url(job.url)}|{_esc(headline)}>*"},
         },
         {
             "type": "section",

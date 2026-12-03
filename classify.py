@@ -77,7 +77,8 @@ EXCLUDE_PHRASES = {
     config.PROGRAMS: [
         r"programs? (manager|management|analyst|coordinator|specialist|"
         r"assistant|associate|operations|engineer|engineering|lead|planning|"
-        r"control|controls|integration|developers?)",
+        r"control|controls|integration|developers?|support|services|"
+        r"administrator|administration)",
         r"IT programs?",
         # "2027 Internship Program: Brand Intern" is a normal internship
         r"(internship|intern|co-op) programs?",
@@ -93,7 +94,7 @@ EXCLUDE_PHRASES = {
 CLEARLY_TECH = re.compile(
     r"\b(software|developers?|swe|devops|full[- ]?stack|front[- ]?end|"
     r"back[- ]?end|engineers?|engineering|machine learning|data scientists?|"
-    r"site reliability|firmware|embedded|computing|quantum)\b",
+    r"site reliability|firmware|embedded|computing|quantum|cyber\w*)\b",
     re.I,
 )
 _CONSULTY = re.compile(r"\b(consult\w*|advisory|strategy)\b", re.I)

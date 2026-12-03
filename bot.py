@@ -20,7 +20,7 @@ import state
 from classify import classify, target_categories
 from slack_post import (SlackPoster, build_message, format_locations,
                         format_posted, format_terms)
-from sources import Job, fetch_source
+from sources import Job, fetch_source, normalize
 
 log = logging.getLogger("bot")
 
@@ -53,7 +53,7 @@ def fetch_all(profile: dict) -> tuple[list[Job], int, set[str]]:
     jobs, failed, ok = [], 0, set()
     for name, options in profile["sources"]:
         try:
-            got = fetch_source(name, options)
+            got = [normalize(j) for j in fetch_source(name, options)]
             log.info("%s: %d listings", name, len(got))
             jobs.extend(got)
             ok.update({j.feed_name for j in got} or {name})
@@ -82,6 +82,21 @@ def mark_seen(seen: dict[str, int], c: Candidate, now: float) -> None:
         seen.setdefault(k, int(now))
 
 
+def refresh_seen(seen: dict[str, int], cands: list["Candidate"], now: float) -> int:
+    """Jobs still listed keep their seen keys alive. Without this, a job with
+    no posted date that stays listed 90+ days would be pruned and posted
+    again. Only keys older than SEEN_REFRESH_DAYS are touched, so seen.json
+    doesn't rewrite thousands of timestamps every run."""
+    cutoff = now - config.SEEN_REFRESH_DAYS * 86400
+    n = 0
+    for c in cands:
+        for k in c.keys:
+            if k in seen and seen[k] < cutoff:
+                seen[k] = int(now)
+                n += 1
+    return n
+
+
 def source_marker(name: str) -> str:
     """seen.json entry recording that a source has been read before."""
     return f"__source__|{name}"
@@ -102,8 +117,10 @@ def run_profile(profile: dict, seen: dict[str, int], *, now: float,
         # Seeding without a source would make it flood the channels later.
         raise RuntimeError("a source failed on the first run; not seeding")
 
-    cands = [c for c in evaluate(jobs, now)
-             if not any(k in seen for k in c.keys)]
+    evaluated = evaluate(jobs, now)
+    if not dry_run and not test_channel:
+        refresh_seen(seen, evaluated, now)
+    cands = [c for c in evaluated if not any(k in seen for k in c.keys)]
     rejected = [c for c in cands if c.reject_reason]
     new = sorted((c for c in cands if c.category), key=_sort_key)
     log.info("%d new jobs pass filters, %d new jobs filtered out",

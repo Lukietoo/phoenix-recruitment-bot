@@ -94,7 +94,9 @@ def is_us(job: Job) -> bool:
 
 _ADVANCED = re.compile(
     r"\b(ph\.?\s?d|mba|master[’']?s|masters|doctoral|post-?doc)\b|\bms or phd\b|"
-    r"\(graduate\)|\bgraduate (student|intern|internship)\b|\badvanced[- ]degree\b",
+    r"\(graduate\)|\bgraduate (student|intern|internship)\b|\badvanced[- ]degree\b|"
+    # law school (JD/LLM) roles
+    r"\bll\.?m\b|\bj\.?d\.?(?!\s*edwards)(?=\W|$)|\blaw (clerk|student)s?\b|\b[123]L\b|\bpharm\.?d\b",
     re.I,
 )
 _BACHELOR = re.compile(r"\b(bs|ba|b\.s\.|bachelor[’']?s?|undergrad(uate)?)\b", re.I)
@@ -112,6 +114,18 @@ def is_advanced_degree_only(job: Job) -> bool:
     return title_is_advanced_degree_only(job.title)
 
 
+_INTERNSHIP_WORDS = re.compile(
+    r"\b(intern\w*|co-?op|apprentic\w*|fellow\w*|externship|trainee|student|"
+    r"summer|scholars?|program\w*|analyst program)\b", re.I)
+_FULL_TIME = re.compile(r"\bfull[- ]time\b", re.I)
+
+
+def is_full_time_job(job: Job) -> bool:
+    """Feeds occasionally include regular jobs ("... – Full-Time Early
+    Career"). Only drop titles that say full-time and nothing internship-like."""
+    return bool(_FULL_TIME.search(job.title)) and not _INTERNSHIP_WORDS.search(job.title)
+
+
 def is_too_old(job: Job, now: float | None = None) -> bool:
     if job.date_posted is None:
         return False
@@ -124,6 +138,8 @@ def reject_reason(job: Job, now: float | None = None) -> str | None:
         return "non-US"
     if is_advanced_degree_only(job):
         return "advanced degree"
+    if is_full_time_job(job):
+        return "not an internship"
     if is_too_old(job, now=now):
         return "too old"
     return None

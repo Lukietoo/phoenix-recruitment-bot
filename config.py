@@ -134,6 +134,7 @@ SPONSORS: list[str] = []
 # ---------------------------------------------------------------------------
 MAX_AGE_DAYS = 14              # skip jobs posted longer ago than this
 SEEN_PRUNE_DAYS = 90           # forget seen keys older than this
+SEEN_REFRESH_DAYS = 45         # keys of jobs still listed are renewed after this
 MAX_POSTS_PER_CHANNEL = 25     # per run; overflow posts next run
 POST_DELAY_SECONDS = 1.1       # pause between Slack posts
 HTTP_TIMEOUT_SECONDS = 60

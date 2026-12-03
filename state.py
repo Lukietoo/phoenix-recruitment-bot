@@ -67,3 +67,23 @@ def save_seen(seen: dict[str, int], path: str = config.SEEN_FILE) -> None:
         json.dump(dict(sorted(seen.items())), f, indent=0, ensure_ascii=False)
         f.write("\n")
     os.replace(tmp, path)
+
+
+def merge_seen(a: dict[str, int], b: dict[str, int]) -> dict[str, int]:
+    """Union of two seen maps; for a key in both, keep the newer timestamp
+    (source markers and refreshed keys must not go backwards)."""
+    out = dict(a)
+    for k, v in b.items():
+        out[k] = max(v, out.get(k, v))
+    return out
+
+
+if __name__ == "__main__":
+    # python state.py merge OTHER.json  -> merges OTHER.json into seen.json
+    import sys
+    if len(sys.argv) == 3 and sys.argv[1] == "merge":
+        with open(sys.argv[2]) as f:
+            other = json.loads(f.read() or "{}")
+        save_seen(merge_seen(load_seen(), other))
+    else:
+        sys.exit("usage: python state.py merge OTHER.json")

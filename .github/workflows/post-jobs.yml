@@ -48,10 +48,21 @@ jobs:
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add seen.json
-          git commit -m "Update seen.json [skip ci]"
+          # Merge instead of rebase: if seen.json changed on main during this
+          # run, keep both sets of keys rather than failing and losing the
+          # record of what was just posted (which would cause duplicates).
+          cp seen.json "$RUNNER_TEMP/run_seen.json"
           for i in 1 2 3; do
-            git pull --rebase --quiet && git push && exit 0
+            git fetch --quiet origin main
+            git reset --quiet --hard origin/main
+            python state.py merge "$RUNNER_TEMP/run_seen.json"
+            if git diff --quiet -- seen.json; then
+              echo "nothing new to commit"
+              exit 0
+            fi
+            git add seen.json
+            git commit --quiet -m "Update seen.json [skip ci]"
+            git push --quiet origin HEAD:main && exit 0
             sleep 5
           done
           echo "push failed" && exit 1

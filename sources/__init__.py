@@ -1,5 +1,6 @@
 """Source adapters. Each adapter returns a list of Job objects."""
 import re
+import time
 from dataclasses import dataclass, field
 
 
@@ -55,6 +56,46 @@ def terms_from_title(title: str) -> list[str]:
         label = "/".join(seasons)
         return [f"{label} {year.group(1)}" if year else label]
     return [year.group(1)] if year else []
+
+
+_EMOJI = re.compile(r"[\U0001F000-\U0001FFFF\u2600-\u27BF\uFE0F\u200D]")
+_MD_ESCAPE = re.compile(r"\\([\\`*_{}\[\]()#+\-.!|<>&])")
+_SEASON_END_MONTH = {"Spring": 6, "Summer": 9}
+
+
+def clean_text(text: str) -> str:
+    """Drop emoji and markdown backslash escapes ("\\[Summer 2027\\]")."""
+    text = _MD_ESCAPE.sub(r"\1", _EMOJI.sub("", text))
+    return re.sub(r"\s+", " ", text).strip()
+
+
+def is_past_term(term: str, now: float) -> bool:
+    """True for terms that are already over, e.g. "Summer 2026" in December
+    2026. Feeds sometimes keep last year's term on a new posting."""
+    year = _YEAR.search(term)
+    if not year:
+        return False
+    y = int(year.group(1))
+    today = time.gmtime(now)
+    if y < today.tm_year:
+        return True
+    if y == today.tm_year:
+        season = _SEASON.search(term)
+        end = _SEASON_END_MONTH.get(season.group(1).capitalize()) if season else None
+        return end is not None and today.tm_mon > end
+    return False
+
+
+def normalize(job: "Job", now: float | None = None) -> "Job":
+    """Cleanup applied to every job from every source."""
+    now = now if now is not None else time.time()
+    job.title = clean_text(job.title)
+    job.company = clean_text(job.company)
+    terms = [t for t in job.terms if not is_past_term(t, now)]
+    if not terms:
+        terms = [t for t in terms_from_title(job.title) if not is_past_term(t, now)]
+    job.terms = terms
+    return job
 
 
 def fetch_source(name: str, options: dict, session=None) -> list[Job]:
