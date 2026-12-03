@@ -93,7 +93,8 @@ name `SLACK_BOT_TOKEN`, value the `xoxb-` token.
 
 ### 3. Turn it on
 
-The workflow (`.github/workflows/post-jobs.yml`) runs every 30 minutes and can
+The workflow (`.github/workflows/post-jobs.yml`) runs every 30 minutes (at :07
+and :37 past the hour) and can
 also be started by hand from the **Actions** tab (**Post new internships → Run
 workflow**, with an optional dry-run checkbox). After each run it commits the
 updated `seen.json`.

@@ -2,7 +2,9 @@ name: Post new internships
 
 on:
   schedule:
-    - cron: "*/30 * * * *"   # GitHub may start scheduled runs a few minutes late
+    # Every 30 min at :07 and :37. Avoids :00/:30, GitHub's busiest minutes,
+    # when scheduled runs are most often delayed or dropped.
+    - cron: "7,37 * * * *"
   workflow_dispatch:
     inputs:
       dry_run:
