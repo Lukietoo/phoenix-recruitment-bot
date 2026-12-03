@@ -27,7 +27,7 @@ def main() -> None:
 
     now = time.time()
     profile = config.PROFILES[args.profile]
-    jobs, failed = fetch_all(profile)
+    jobs, failed, _ = fetch_all(profile)
     cands = evaluate(jobs, now)
     passing = [c for c in cands if c.category]
     # whole UTC calendar days, including today (Jobright dates are day-only)

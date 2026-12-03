@@ -22,8 +22,11 @@ CATEGORY_LABELS = {
 }
 
 # ---------------------------------------------------------------------------
-# Profiles: one per job type. Full-time later = add a "fulltime" profile with
-# its own sources and channel names.
+# Profiles: one per job type. Sources are listed in priority order: when the
+# same job is in several feeds, the copy from the earliest source is posted.
+# A source added later is read quietly once (its current jobs are recorded,
+# not posted), so adding a source never floods the channels.
+# Full-time later = add a "fulltime" profile with its own sources and channels.
 # ---------------------------------------------------------------------------
 JOBRIGHT_INTERN_REPOS = {
     # repo name -> category hint
@@ -53,6 +56,14 @@ PROFILES = {
                        "Summer2027-Internships/dev/.github/scripts/listings.json",
             }),
             ("jobright", {"repos": JOBRIGHT_INTERN_REPOS}),
+            ("derec", {
+                "url": "https://raw.githubusercontent.com/DereC4/"
+                       "internships-and-newgrad/main/README.md",
+            }),
+            ("underclassmen", {
+                "url": "https://raw.githubusercontent.com/cjxsez/"
+                       "underclassmen-opportunities/main/README.md",
+            }),
         ],
     },
 }

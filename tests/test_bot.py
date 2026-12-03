@@ -32,8 +32,18 @@ class FakePoster:
         return ok
 
 
-def run(monkeypatch, jobs, seen, first_run=False, poster=None, **kw):
-    monkeypatch.setattr(bot, "fetch_all", lambda profile: (jobs, 0))
+def job_keys(seen):
+    return {k: v for k, v in seen.items() if not k.startswith("__source__|")}
+
+
+def run(monkeypatch, jobs, seen, first_run=False, poster=None, known_sources=None, **kw):
+    """Run one profile. Unless first_run, every source counts as already read
+    (pass known_sources to pretend only some were)."""
+    if not first_run:
+        for src in (known_sources if known_sources is not None else {j.source for j in jobs}):
+            seen.setdefault(bot.source_marker(src), int(NOW))
+    monkeypatch.setattr(bot, "fetch_all",
+                        lambda profile: (jobs, 0, {j.source for j in jobs}))
     poster = poster or FakePoster()
     args = dict(now=NOW, first_run=first_run, dry_run=False, test_channel=None,
                 poster=poster, max_posts=None)
@@ -85,7 +95,8 @@ def test_first_run_seeds_and_posts_nothing(monkeypatch):
                         degrees=["PhD"])], seen, first_run=True)
     assert poster.posts == []
     assert stats["seeded"] == 1
-    assert len(seen) == 2  # filtered-out job is recorded too
+    assert len(job_keys(seen)) == 2  # filtered-out job is recorded too
+    assert bot.source_marker("simplify") in seen
 
 
 def test_posts_new_jobs_to_right_channel_and_marks_seen(monkeypatch):
@@ -130,7 +141,7 @@ def test_test_channel_redirects_and_leaves_seen_alone(monkeypatch):
 def test_dry_run_posts_nothing(monkeypatch, capsys):
     seen = {}
     _, poster = run(monkeypatch, [job("Supply Chain Intern")], seen, dry_run=True)
-    assert poster.posts == [] and seen == {}
+    assert poster.posts == [] and job_keys(seen) == {}
     assert "intern-business-finance-banking: 1" in capsys.readouterr().out
 
 
@@ -201,3 +212,26 @@ def test_sponsor_cross_post_failure_does_not_duplicate_main_post(monkeypatch):
                                             "intern-consulting"]
     assert stats["failed"] == 1
     assert state.dedup_key(j) in seen
+
+
+def test_new_source_is_read_quietly_once(monkeypatch):
+    seen = {}
+    old = job("Supply Chain Intern", source="simplify")
+    added = job("Clinical Research Intern", source="underclassmen")
+    stats, poster = run(monkeypatch, [old, added], seen, known_sources={"simplify"})
+    assert [p[0] for p in poster.posts] == ["intern-business-finance-banking"]
+    assert stats["seeded"] == 1
+    assert state.dedup_key(added) in seen
+    assert bot.source_marker("underclassmen") in seen
+    # next run: the source is known, so its new jobs post normally
+    newer = job("Medical Imaging Intern", source="underclassmen")
+    _, poster = run(monkeypatch, [old, added, newer], seen)
+    assert [p[1].split(" — ")[0] for p in poster.posts] == ["[Internship] Medical Imaging Intern"]
+
+
+def test_failed_source_is_not_marked_read(monkeypatch):
+    seen = {bot.source_marker("simplify"): int(NOW)}
+    monkeypatch.setattr(bot, "fetch_all", lambda profile: ([job("Supply Chain Intern")], 1, {"simplify"}))
+    bot.run_profile(PROFILE, seen, now=NOW, first_run=False, dry_run=False,
+                    test_channel=None, poster=FakePoster(), max_posts=None)
+    assert bot.source_marker("underclassmen") not in seen

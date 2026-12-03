@@ -46,18 +46,20 @@ def load_dotenv(path: str = ".env") -> None:
             os.environ.setdefault(k.strip(), v.strip().strip('"').strip("'"))
 
 
-def fetch_all(profile: dict) -> tuple[list[Job], int]:
-    """Fetch every source in the profile. Returns (jobs, failed_source_count)."""
-    jobs, failed = [], 0
+def fetch_all(profile: dict) -> tuple[list[Job], int, set[str]]:
+    """Fetch every source in the profile.
+    Returns (jobs, failed_source_count, names_of_sources_that_worked)."""
+    jobs, failed, ok = [], 0, set()
     for name, options in profile["sources"]:
         try:
             got = fetch_source(name, options)
             log.info("%s: %d listings", name, len(got))
             jobs.extend(got)
+            ok.add(name)
         except Exception as e:  # noqa: BLE001 - one source failing is OK
             log.error("source %s failed: %s", name, e)
             failed += 1
-    return jobs, failed
+    return jobs, failed, ok
 
 
 def evaluate(jobs: list[Job], now: float) -> list[Candidate]:
@@ -79,6 +81,11 @@ def mark_seen(seen: dict[str, int], c: Candidate, now: float) -> None:
         seen.setdefault(k, int(now))
 
 
+def source_marker(name: str) -> str:
+    """seen.json entry recording that a source has been read before."""
+    return f"__source__|{name}"
+
+
 def _sort_key(c: Candidate):
     # oldest first; unknown dates last
     return (c.job.date_posted is None, c.job.date_posted or 0)
@@ -87,7 +94,7 @@ def _sort_key(c: Candidate):
 def run_profile(profile: dict, seen: dict[str, int], *, now: float,
                 first_run: bool, dry_run: bool, test_channel: str | None,
                 poster: SlackPoster | None, max_posts: int | None) -> dict:
-    jobs, failed_sources = fetch_all(profile)
+    jobs, failed_sources, ok_sources = fetch_all(profile)
     if failed_sources == len(profile["sources"]):
         raise RuntimeError("every source failed")
     if first_run and failed_sources and not dry_run and not test_channel:
@@ -103,9 +110,26 @@ def run_profile(profile: dict, seen: dict[str, int], *, now: float,
 
     stats = {"posted": 0, "failed": 0, "overflow": 0, "seeded": 0,
              "failed_sources": failed_sources}
-    if not dry_run and not test_channel:
+    writes_state = not dry_run and not test_channel
+    if writes_state:
         for c in rejected:  # never re-check filtered-out jobs
             mark_seen(seen, c, now)
+
+    # A source read for the first time (added to config after the bot went
+    # live): record its current jobs quietly instead of posting its backlog.
+    new_sources = {s for s in ok_sources if source_marker(s) not in seen}
+    if not first_run and new_sources:
+        quiet = [c for c in new if c.job.source in new_sources]
+        new = [c for c in new if c.job.source not in new_sources]
+        if writes_state:
+            for c in quiet:
+                mark_seen(seen, c, now)
+            stats["seeded"] += len(quiet)
+        log.info("new source(s) %s: recorded %d jobs without posting",
+                 sorted(new_sources), len(quiet))
+    if writes_state:
+        for s in ok_sources:  # refreshed every run so they're never pruned
+            seen[source_marker(s)] = int(now)
 
     if first_run and not test_channel:
         if dry_run:

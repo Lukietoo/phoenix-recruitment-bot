@@ -21,6 +21,8 @@ class Job:
 SOURCE_LABELS = {
     "simplify": "SimplifyJobs",
     "jobright": "intern-list.com (Jobright)",
+    "derec": "DereC4 internships-and-newgrad",
+    "underclassmen": "Underclassmen Opportunities",
 }
 
 
@@ -51,4 +53,10 @@ def fetch_source(name: str, options: dict, session=None) -> list[Job]:
     if name == "jobright":
         from sources import jobright
         return jobright.fetch(options["repos"], session=session)
+    if name == "derec":
+        from sources import derec
+        return derec.fetch(options["url"], session=session)
+    if name == "underclassmen":
+        from sources import underclassmen
+        return underclassmen.fetch(options["url"], session=session)
     raise ValueError(f"unknown source: {name}")

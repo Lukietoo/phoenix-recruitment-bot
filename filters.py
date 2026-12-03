@@ -56,6 +56,8 @@ NON_US_REGIONS = {
     "saskatchewan", "nova scotia", "new brunswick", "newfoundland",
     "prince edward island",
 }
+_STATE_PREFIX = re.compile(r"^([A-Z]{2})(?:\s*-\s*|\s+)[A-Za-z]")   # "MI-Detroit"
+_STATE_SUFFIX = re.compile(r"[-_]([A-Z]{2})$|\s(US)$")               # "...-OH", "SC US"
 _REMOTE_NON_US = re.compile(r"\bremote in (?!usa\b|us\b|the us\b|united states\b)", re.I)
 
 
@@ -64,7 +66,7 @@ def location_is_us(location: str) -> bool:
     low = loc.lower()
     if not low:
         return False
-    if re.search(r"\b(usa|united states)\b", low) or re.search(r",\s*us$", low):
+    if re.search(r"\b(usa|united states)\b|\bu\.s\.", low) or re.search(r",\s*us$", low):
         return True
     if _REMOTE_NON_US.search(loc):
         return False
@@ -80,7 +82,10 @@ def location_is_us(location: str) -> bool:
         return True
     if any(p.lower() in US_CITY_SHORTHAND for p in parts):
         return True
-    return low in {"remote", "hybrid", "nationwide"}
+    m = _STATE_PREFIX.match(loc) or _STATE_SUFFIX.search(loc)
+    if m and (m.group(1) or m.group(2)) in US_STATE_CODES | {"US"}:
+        return True
+    return low in {"remote", "hybrid", "nationwide", "virtual", "online"}
 
 
 def is_us(job: Job) -> bool:
@@ -102,7 +107,7 @@ def title_is_advanced_degree_only(title: str) -> bool:
 
 
 def is_advanced_degree_only(job: Job) -> bool:
-    if job.source == "simplify" and job.degrees:
+    if job.degrees:  # sources that list degrees (Simplify, DereC4's 🎓)
         return "Bachelor's" not in job.degrees
     return title_is_advanced_degree_only(job.title)
 

@@ -16,6 +16,7 @@ import requests
 
 import config
 from sources import Job, terms_from_title
+from sources.markdown import parse_link as _parse_link, split_row as _split_row
 
 log = logging.getLogger(__name__)
 
@@ -27,25 +28,6 @@ _ID_RE = re.compile(r"/jobs/info/([0-9a-zA-Z]+)")
 
 class ParseError(Exception):
     pass
-
-
-def _split_row(line: str) -> list[str]:
-    """Split a markdown table row on unescaped pipes."""
-    inner = line.strip()
-    if inner.startswith("|"):
-        inner = inner[1:]
-    if inner.endswith("|") and not inner.endswith("\\|"):
-        inner = inner[:-1]
-    return [c.strip().replace("\\|", "|") for c in re.split(r"(?<!\\)\|", inner)]
-
-
-def _parse_link(cell: str) -> tuple[str, str | None]:
-    """'**[Text](url)**' -> (Text, url). Plain text -> (text, None)."""
-    s = cell.strip().strip("*").strip()
-    if s.startswith("[") and "](" in s and s.endswith(")"):
-        split = s.rindex("](")
-        return html.unescape(s[1:split]).strip(), s[split + 2:-1].strip()
-    return html.unescape(s).strip(), None
 
 
 def parse_date(text: str, now: float | None = None) -> int | None:
