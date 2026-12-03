@@ -61,7 +61,7 @@ def test_dedup_key_matches_across_sources():
 
 @pytest.mark.parametrize("simplify_locs,jobright_loc", [
     (["NYC"], "New York, NY, United States"),
-    (["Madison, WI"], "Madison, Wisconsin, United States"),
+    (["Austin, TX"], "Austin, Texas, United States"),
     (["Seattle, WA", "SF"], "San Francisco, CA, United States"),  # not first
 ])
 def test_cross_source_duplicates_post_once(monkeypatch, simplify_locs, jobright_loc):

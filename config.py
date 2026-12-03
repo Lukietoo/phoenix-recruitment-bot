@@ -74,6 +74,10 @@ PROFILES = {
                 "url": "https://raw.githubusercontent.com/notify-careers/"
                        "summer-2027-business-finance-internships-us/main/README.md",
             }),
+            ("speedyapply", {"repos": {
+                "2027-SWE-College-Jobs": TECH,
+                "2027-AI-College-Jobs": TECH,
+            }}),
             ("derec", {
                 "url": "https://raw.githubusercontent.com/DereC4/"
                        "internships-and-newgrad/main/README.md",
@@ -128,6 +132,45 @@ CONSULTING_FIRM_EXCLUDES = [
 # Sponsor companies: their jobs ALSO post to the consulting channel.
 # Add names as they appear in the feeds (case-insensitive, whole-word match).
 SPONSORS: list[str] = []
+
+# ---------------------------------------------------------------------------
+# Major areas: jobs in these categories only post if at least one location is
+# in a major area below (or remote), OR the company is in good_companies.py.
+# Other categories keep every US location.
+# ---------------------------------------------------------------------------
+MAJOR_AREA_CATEGORIES = [TECH, BUSINESS]
+MAJOR_AREA_STATES = {"CA", "NY", "WA", "TX", "MA", "DC"}   # the whole state counts
+MAJOR_AREA_CITIES = {
+    # Chicago area
+    "chicago", "evanston", "oak brook", "schaumburg", "naperville", "deerfield",
+    # NYC side of New Jersey
+    "jersey city", "hoboken", "newark", "weehawken",
+    # NYC side of New Jersey (more)
+    "harrison",
+    # Atlanta, Denver / Boulder
+    "atlanta", "denver", "boulder",
+    # DC metro (Virginia / Maryland side)
+    "arlington", "mclean", "reston", "tysons", "tysons corner", "alexandria",
+    "herndon", "chantilly", "falls church", "bethesda", "rockville",
+}
+MAJOR_AREA_ALLOW_REMOTE = True
+
+# Low-quality listings, dropped in every channel.
+LOW_QUALITY_TITLE_PATTERNS = [
+    r"\bunpaid\b", r"\(volunteer\)", r"\bvolunteer (intern|internship|position|role)s?\b",
+    r"\bcommission(ed)?[- ](only|based)\b",
+    r"\b100% commission\b", r"\bdoor[- ]to[- ]door\b", r"\bwork[- ]study\b",
+    r"\bFWS\b", r"\bstudent worker\b", r"\bstudent assistant\b",
+]
+# Staffing agencies and train-then-place programs (matched like good companies).
+LOW_QUALITY_COMPANIES = [
+    "robert half", "insight global", "teksystems", "aerotek", "actalent",
+    "allegis", "randstad", "adecco", "kforce", "kelly services", "manpower",
+    "manpowergroup", "experis", "apex systems", "beacon hill staffing", "creative circle",
+    "vaco", "jobot", "hays specialist recruitment", "hays recruitment", "michael page", "collabera", "revature",
+    "synergisticit", "mthree", "talent path", "smoothstack", "fdm group",
+    "cybercoders", "motion recruitment", "lucas group",
+]
 
 # ---------------------------------------------------------------------------
 # Limits and state

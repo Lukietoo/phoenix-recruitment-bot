@@ -30,6 +30,7 @@ def job(title, company="Acme", **kw):
     ("🌈Executive Assistant Intern", "Executive Assistant Intern"),
     ("Data  Intern 🛂 ", "Data Intern"),
     ("R\\&D Intern", "R&D Intern"),
+    ("Software Developer Intern ⏳", "Software Developer Intern"),
 ])
 def test_clean_text(raw, clean):
     assert clean_text(raw) == clean

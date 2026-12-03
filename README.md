@@ -17,7 +17,7 @@ channel, change it there.
 
 ## How it works
 
-1. **Fetch** listings from six public GitHub feeds, in this priority order
+1. **Fetch** listings from seven public GitHub feeds, in this priority order
    (when a job is in several, the earliest source's copy is posted):
    - [SimplifyJobs Summer2027-Internships](https://github.com/SimplifyJobs/Summer2027-Internships)
      (`listings.json`, active + visible only)
@@ -31,6 +31,8 @@ channel, change it there.
      same format as Simplify). All go to the healthcare channel unless consulting.
    - [notify-careers/summer-2027-business-finance-internships-us](https://github.com/notify-careers/summer-2027-business-finance-internships-us):
      finance, accounting and consulting; refreshed weekly.
+   - [SpeedyApply](https://github.com/speedyapply) 2027-SWE-College-Jobs and
+     2027-AI-College-Jobs: US tech internships.
    - [DereC4/internships-and-newgrad](https://github.com/DereC4/internships-and-newgrad):
      mostly tech; many rows duplicate Simplify.
    - [cjxsez/underclassmen-opportunities](https://github.com/cjxsez/underclassmen-opportunities):
@@ -42,7 +44,16 @@ channel, change it there.
    Each Jobright repo counts separately, so adding a repo to
    `JOBRIGHT_INTERN_REPOS` is safe too.
 2. **Filter** (`filters.py`): US only (any US location counts), no
-   advanced-degree-only roles, nothing posted more than 14 days ago.
+   advanced-degree-only roles (PhD, MBA, master's, law school), no full-time
+   jobs, nothing posted more than 14 days ago.
+   Low-quality listings are dropped everywhere: unpaid/volunteer roles,
+   commission-only or door-to-door sales, work-study jobs, and staffing
+   agencies (`LOW_QUALITY_*` in `config.py`).
+   **Tech and business** jobs must also be in a major area (California, New
+   York, Washington, Texas, Massachusetts, DC, Chicago area, NYC side of New
+   Jersey, DC suburbs, Atlanta, Denver/Boulder, or remote) **or** at a
+   well-known company from `good_companies.py`. Edit `MAJOR_AREA_*` in
+   `config.py` and the list in `good_companies.py` to change this.
 3. **Classify** (`classify.py`): first matching rule wins:
    consulting firm → programs → humanities/healthcare → consulting → business →
    tech → source hint → programs. Keyword lists are at the top of the file.
@@ -136,6 +147,7 @@ sources/            one adapter per feed, all returning the Job dataclass
   simplify.py
   jobright.py
   notify.py
+  speedyapply.py
   derec.py
   underclassmen.py
   markdown.py       shared markdown-table helpers
@@ -143,7 +155,8 @@ filters.py          US / degree / age filters
 classify.py         category rules and keyword lists
 slack_post.py       Block Kit message + posting with rate limiting
 state.py            seen.json + dedup keys
-config.py           channels, sources, firm lists, limits
+config.py           channels, sources, firm lists, areas, limits
+good_companies.py   well-known employers (tech/business location exception)
 report.py           live volume report (dev tool)
 seen.json           state, committed by the workflow
 tests/              pytest (fixtures/ has a saved Jobright README)

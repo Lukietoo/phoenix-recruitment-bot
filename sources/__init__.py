@@ -36,6 +36,7 @@ SOURCE_LABELS = {
     "underclassmen": "Underclassmen Opportunities",
     "biotech": "Biotech Internships (vinaynarahari)",
     "notify": "Notify Business & Finance",
+    "speedyapply": "SpeedyApply",
 }
 
 
@@ -58,7 +59,7 @@ def terms_from_title(title: str) -> list[str]:
     return [year.group(1)] if year else []
 
 
-_EMOJI = re.compile(r"[\U0001F000-\U0001FFFF\u2600-\u27BF\uFE0F\u200D]")
+_EMOJI = re.compile(r"[\U0001F000-\U0001FFFF\u2300-\u23FF\u2600-\u27BF\u2B00-\u2BFF\uFE0F\u200D]")
 _MD_ESCAPE = re.compile(r"\\([\\`*_{}\[\]()#+\-.!|<>&])")
 _SEASON_END_MONTH = {"Spring": 6, "Summer": 9}
 
@@ -114,6 +115,9 @@ def fetch_source(name: str, options: dict, session=None) -> list[Job]:
     if name == "notify":
         from sources import notify
         return notify.fetch(options["url"], session=session)
+    if name == "speedyapply":
+        from sources import speedyapply
+        return speedyapply.fetch(options["repos"], session=session)
     if name == "derec":
         from sources import derec
         return derec.fetch(options["url"], session=session)

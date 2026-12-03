@@ -6,6 +6,7 @@ import re
 import time
 
 import config
+from good_companies import GOOD_COMPANIES
 from sources import Job
 
 US_STATE_CODES = {
@@ -88,6 +89,110 @@ def location_is_us(location: str) -> bool:
     return low in {"remote", "hybrid", "nationwide", "virtual", "online"}
 
 
+_STATE_NAME_TO_CODE = {
+    "alabama": "AL", "alaska": "AK", "arizona": "AZ", "arkansas": "AR",
+    "california": "CA", "colorado": "CO", "connecticut": "CT", "delaware": "DE",
+    "florida": "FL", "georgia": "GA", "hawaii": "HI", "idaho": "ID",
+    "illinois": "IL", "indiana": "IN", "iowa": "IA", "kansas": "KS",
+    "kentucky": "KY", "louisiana": "LA", "maine": "ME", "maryland": "MD",
+    "massachusetts": "MA", "michigan": "MI", "minnesota": "MN",
+    "mississippi": "MS", "missouri": "MO", "montana": "MT", "nebraska": "NE",
+    "nevada": "NV", "new hampshire": "NH", "new jersey": "NJ",
+    "new mexico": "NM", "new york": "NY", "north carolina": "NC",
+    "north dakota": "ND", "ohio": "OH", "oklahoma": "OK", "oregon": "OR",
+    "pennsylvania": "PA", "rhode island": "RI", "south carolina": "SC",
+    "south dakota": "SD", "tennessee": "TN", "texas": "TX", "utah": "UT",
+    "vermont": "VT", "virginia": "VA", "washington": "WA",
+    "west virginia": "WV", "wisconsin": "WI", "wyoming": "WY",
+    "district of columbia": "DC", "washington dc": "DC", "washington d.c.": "DC",
+}
+# City shorthands and big cities that are often written without a state.
+_CITY_TO_STATE = {
+    "nyc": "NY", "new york city": "NY", "manhattan": "NY", "brooklyn": "NY",
+    "sf": "CA", "south sf": "CA", "bay area": "CA", "sf bay area": "CA",
+    "silicon valley": "CA", "la": "CA", "san francisco": "CA",
+    "los angeles": "CA", "san jose": "CA", "palo alto": "CA",
+    "mountain view": "CA", "sunnyvale": "CA", "menlo park": "CA",
+    "san diego": "CA", "seattle": "WA", "redmond": "WA", "bellevue": "WA",
+    "austin": "TX", "dallas": "TX", "houston": "TX", "boston": "MA",
+    "cambridge": "MA", "dc": "DC",
+}
+
+
+def location_states(location: str) -> set[str]:
+    """US state codes mentioned in a location string."""
+    states = set()
+    for part in re.split(r"[,;/]| - |\s-\s|-", location):
+        p = part.strip()
+        if not p:
+            continue
+        if p in US_STATE_CODES:
+            states.add(p)
+        low = p.lower().rstrip(".")
+        if low in _STATE_NAME_TO_CODE:
+            states.add(_STATE_NAME_TO_CODE[low])
+        if low in _CITY_TO_STATE:
+            states.add(_CITY_TO_STATE[low])
+        words = p.split()
+        if len(words) > 1 and words[-1] in US_STATE_CODES:   # "Santa Clara CA"
+            states.add(words[-1])
+        if len(words) > 1 and words[0] in US_STATE_CODES:    # "AZ Scottsdale"
+            states.add(words[0])
+    if re.search(r"\bwashington,?\s*d\.?c\b", location, re.I):
+        states.discard("WA")
+        states.add("DC")
+    return states
+
+
+def location_in_major_area(location: str) -> bool:
+    low = location.lower()
+    if config.MAJOR_AREA_ALLOW_REMOTE and (
+            re.search(r"\b(remote|nationwide)\b", low)
+            or low.strip(" .") in {"united states", "united states of america", "usa", "us"}):
+        return True  # bare "United States" is how Jobright lists remote/nationwide roles
+    if location_states(location) & config.MAJOR_AREA_STATES:
+        return True
+    cities = {p.strip().lower().rstrip(".") for p in re.split(r"[,;/]| - ", location)}
+    return bool(cities & config.MAJOR_AREA_CITIES)
+
+
+def in_major_area(job: Job) -> bool:
+    return any(location_in_major_area(l) for l in job.locations)
+
+
+def _norm_company(name: str) -> str:
+    s = name.lower().replace("’", "'").replace("'", " ").replace(".", " ")
+    s = re.sub(r"[^a-z0-9& ]", " ", s)
+    s = re.sub(r"\s+", " ", s).strip()
+    return s[4:] if s.startswith("the ") else s
+
+
+_GOOD = {_norm_company(c) for c in GOOD_COMPANIES}
+
+
+def is_good_company(company: str) -> bool:
+    """Company name starts with a name from good_companies.py (whole words)."""
+    norm = _norm_company(company)
+    return any(norm == g or norm.startswith(g + " ") for g in _GOOD)
+
+
+_LOW_TITLE = re.compile("|".join(config.LOW_QUALITY_TITLE_PATTERNS), re.I)
+_LOW_COMPANIES = {_norm_company(c) for c in config.LOW_QUALITY_COMPANIES}
+
+
+def is_low_quality(job: Job) -> bool:
+    """Unpaid/volunteer/commission/work-study titles, or a staffing agency."""
+    if _LOW_TITLE.search(job.title):
+        return True
+    norm = _norm_company(job.company)
+    return any(norm == c or norm.startswith(c + " ") for c in _LOW_COMPANIES)
+
+
+def passes_location_quality(job: Job) -> bool:
+    """Tech/business rule: a major-area location, or a well-known company."""
+    return in_major_area(job) or is_good_company(job.company)
+
+
 def is_us(job: Job) -> bool:
     return any(location_is_us(l) for l in job.locations)
 
@@ -140,6 +245,8 @@ def reject_reason(job: Job, now: float | None = None) -> str | None:
         return "advanced degree"
     if is_full_time_job(job):
         return "not an internship"
+    if is_low_quality(job):
+        return "low quality"
     if is_too_old(job, now=now):
         return "too old"
     return None
