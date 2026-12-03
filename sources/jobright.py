@@ -109,7 +109,7 @@ def fetch(repos: dict[str, str], session=None) -> list[Job]:
     """Fetch every repo. One failing repo is logged and skipped."""
     http = session or requests
     out: list[Job] = []
-    seen_ids: set[str] = set()
+    by_id: dict[str, Job] = {}
     ok = 0
     for repo, hint in repos.items():
         url = README_URL.format(repo=repo)
@@ -123,9 +123,14 @@ def fetch(repos: dict[str, str], session=None) -> list[Job]:
         ok += 1
         for job in jobs:
             job.feed = f"jobright/{repo}"
-            if job.id not in seen_ids:  # same job can appear in several repos
-                seen_ids.add(job.id)
+            first = by_id.get(job.id)
+            if first is None:
+                by_id[job.id] = job
                 out.append(job)
+            elif first.hint_category == config.DROP and hint != config.DROP:
+                # Same job in several repos: a real category (e.g. Management
+                # -> business) beats a "drop if unmatched" one (Public Sector).
+                first.hint_category = hint
     if ok == 0 and repos:
         raise RuntimeError("all jobright repos failed")
     return out

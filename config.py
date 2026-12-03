@@ -11,6 +11,8 @@ CONSULTING = "consulting"
 HUMANITIES = "humanities"
 
 CATEGORIES = [PROGRAMS, TECH, BUSINESS, CONSULTING, HUMANITIES]
+# Source hint meaning "if no keyword rule matches, drop the job".
+DROP = "drop"
 
 # Human-readable labels used in the message context line.
 CATEGORY_LABELS = {
@@ -18,7 +20,7 @@ CATEGORY_LABELS = {
     TECH: "CS / Engineering / Tech",
     BUSINESS: "Business / Finance / Banking",
     CONSULTING: "Consulting",
-    HUMANITIES: "Humanities / Healthcare / Medicine",
+    HUMANITIES: "Healthcare / Medicine",
 }
 
 # ---------------------------------------------------------------------------
@@ -37,15 +39,17 @@ JOBRIGHT_INTERN_REPOS = {
     "2026-Product-Management-Internship": TECH,
     "2026-Marketing-Internship": BUSINESS,
     "2026-Design-Internship": TECH,
-    "2026-Public-Sector-Internship": HUMANITIES,
+    "2026-Public-Sector-Internship": DROP,
     "2026-Account-Internship": BUSINESS,
     "2026-Management-Internship": BUSINESS,
     "2026-Sales-Internship": BUSINESS,
     "2026-HR-Internship": BUSINESS,
     "2026-Support-Internship": BUSINESS,
-    "2026-Legal-Internship": HUMANITIES,
-    "2026-Education-Internship": HUMANITIES,
-    "2026-Art-Internship": HUMANITIES,
+    # Legal / Education / Art only contribute roles that match a channel's
+    # keywords (e.g. healthcare roles at Mayo Clinic); the rest are dropped.
+    "2026-Legal-Internship": DROP,
+    "2026-Education-Internship": DROP,
+    "2026-Art-Internship": DROP,
     "2026-Engineer-Internship": TECH,
 }
 

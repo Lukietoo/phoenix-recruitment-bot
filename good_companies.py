@@ -134,3 +134,54 @@ GOOD_COMPANIES = {
     "quest diagnostics", "philips", "siemens healthineers", "mayo clinic",
     "cleveland clinic", "johns hopkins", "stanford health care",
 }
+
+
+# Healthcare companies: EVERY role at these goes to the healthcare channel
+# (software and finance included), except consulting-titled roles. Same
+# matching rules as GOOD_COMPANIES.
+HEALTHCARE_COMPANIES = {
+    # --- Pharma ---
+    "pfizer", "merck", "msd", "johnson & johnson", "j&j", "janssen", "kenvue",
+    "abbvie", "allergan", "eli lilly", "lilly", "bristol myers squibb", "bms",
+    "amgen", "gilead", "gilead sciences", "genentech", "roche", "novartis",
+    "sandoz", "sanofi", "astrazeneca", "alexion", "gsk", "glaxosmithkline",
+    "takeda", "regeneron", "vertex pharmaceuticals", "biogen",
+    "moderna", "novo nordisk", "bayer", "boehringer ingelheim", "daiichi sankyo",
+    "astellas", "eisai", "otsuka", "teva", "viatris", "organon", "zoetis",
+    "alnylam", "biomarin", "incyte", "jazz pharmaceuticals", "neurocrine",
+    "exelixis", "seagen", "argenx", "ultragenyx", "sarepta", "beigene", "beone",
+    "genmab", "ipsen", "ucb", "csl", "csl behring", "grifols", "lonza",
+    "catalent", "bausch", "insmed", "united therapeutics", "horizon therapeutics",
+    # --- Medical devices, diagnostics, life-science tools ---
+    "abbott", "abbott laboratories", "medtronic", "stryker", "boston scientific",
+    "intuitive", "intuitive surgical", "edwards lifesciences", "zimmer biomet",
+    "smith & nephew", "baxter", "becton dickinson", "ge healthcare",
+    "siemens healthineers", "philips healthcare", "danaher", "beckman coulter",
+    "cepheid", "leica biosystems", "thermo fisher", "thermo fisher scientific",
+    "illumina", "agilent", "waters corporation", "bio rad", "bio techne", "hologic",
+    "dexcom", "insulet", "resmed", "teleflex", "steris", "coopercompanies",
+    "cooper companies", "align technology", "masimo", "integra lifesciences",
+    "globus medical", "penumbra", "natera", "exact sciences", "guardant health",
+    "grail", "10x genomics", "labcorp", "quest diagnostics", "iqvia",
+    "icon plc", "parexel", "syneos", "ppd", "medpace", "charles river laboratories",
+    "olympus", "fujifilm healthcare", "canon medical", "convatec", "hillrom",
+    "cardinal health", "mckesson", "cencora", "amerisourcebergen", "owens & minor",
+    "medline", "henry schein",
+    # --- Insurers, providers, pharmacy ---
+    "unitedhealth", "unitedhealth group", "optum", "elevance", "elevance health",
+    "anthem", "cigna", "evernorth", "express scripts", "humana", "centene",
+    "molina", "molina healthcare", "cvs health", "aetna", "walgreens",
+    "kaiser permanente", "hca healthcare", "tenet healthcare", "mayo clinic",
+    "cleveland clinic", "johns hopkins medicine", "johns hopkins health",
+    "mass general brigham", "ucsf health", "stanford health care",
+    "stanford medicine", "providence health", "commonspirit", "ascension",
+    "northwell", "northwell health", "nyu langone", "mount sinai", "intermountain",
+    "advocate health", "atrium health", "sutter health", "cedars sinai",
+    "memorial sloan kettering", "md anderson", "blue cross", "blue shield",
+    "bluecross", "highmark", "point32health", "oscar health",
+    # --- Health tech ---
+    "epic systems", "cerner", "oracle health", "veeva", "veeva systems",
+    "athenahealth", "flatiron health", "tempus", "tempus ai", "hinge health",
+    "one medical", "color health", "hims & hers", "doximity", "teladoc",
+    "komodo health", "zocdoc", "headway", "spring health", "omada health",
+}

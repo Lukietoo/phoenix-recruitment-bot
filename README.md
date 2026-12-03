@@ -10,7 +10,7 @@ Actions. It never posts the same job twice.
 | CS / Engineering / Tech | `#intern-cs-engineering-tech` |
 | Business / Finance / Banking | `#intern-business-finance-banking` |
 | Consulting | `#intern-consulting` |
-| Humanities / Healthcare / Medicine | `#intern-humanities-healthcare-medicine` |
+| Healthcare / Medicine | `#intern-humanities-healthcare-medicine` |
 
 Channel names live in `config.py` (`PROFILES["intern"]["channels"]`). To rename a
 channel, change it there.
@@ -55,8 +55,13 @@ channel, change it there.
    well-known company from `good_companies.py`. Edit `MAJOR_AREA_*` in
    `config.py` and the list in `good_companies.py` to change this.
 3. **Classify** (`classify.py`): first matching rule wins:
-   consulting firm → programs → humanities/healthcare → consulting → business →
-   tech → source hint → programs. Keyword lists are at the top of the file.
+   consulting firm → healthcare company (every role, unless consulting) →
+   programs → health-titled roles → consulting → business → tech → source hint
+   → programs. Legal, education, arts and policy roles that match nothing else
+   are dropped. Keyword lists are at the top of the file; the healthcare
+   company list (Abbott, Amgen, Gilead, Pfizer…) is in `good_companies.py`, and
+   any company whose name says Health/Medical/Hospital/Pharma/Therapeutics
+   counts too.
 4. **Dedup** (`state.py`, `seen.json`): a job's key is
    `company | title | city`, normalized so the same job from both feeds posts once
    (the Simplify copy wins because it has real dates). Filtered-out jobs are

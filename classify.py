@@ -7,15 +7,18 @@ uppercase so we don't match the word "it").
 0. Company is a consulting firm -> consulting, unless the title is clearly tech
    0b. Single-industry sources (biotech) -> their category, unless consulting
 1. programs
-2. humanities / healthcare / medicine
+0c. Healthcare companies -> healthcare, every role, unless consulting
+2. healthcare / medicine (health-titled roles anywhere)
 3. consulting
 4. business / finance / banking (skipped if the title is clearly tech)
 5. cs / engineering / tech
-6. fallback: the source's category hint, otherwise programs
+6. legal / education / arts / policy with nothing else -> dropped (None)
+7. fallback: the source's category hint (DROP = drop), otherwise programs
 """
 import re
 
 import config
+from filters import is_healthcare_company
 from sources import Job
 
 # Each entry is a regex fragment matched as a whole word. Add "s?" for plurals.
@@ -25,15 +28,14 @@ KEYWORDS: list[tuple[str, list[str]]] = [
         r"apprentices?", r"apprenticeships?", r"leadership development",
         r"early careers?", r"explore", r"insight",
     ]),
-    (config.HUMANITIES, [
+    (config.HUMANITIES, [  # healthcare / medicine only
         r"health", r"healthcare", r"medical", r"medicine", r"clinical",
         r"patients?", r"pharma", r"pharmaceuticals?", r"pharmacy", r"biotech",
         r"biotechnology", r"bio", r"biology", r"biological", r"biomedical",
         r"bioinformatics", r"chemists?", r"chemistry", r"drug", r"drugs",
         r"therapeutics", r"nursing", r"hospitals?", r"life sciences?",
-        r"policy", r"public sector", r"public affairs", r"government",
-        r"nonprofit", r"non-profit", r"education", r"museums?", r"arts",
-        r"legal", r"law", r"journalism", r"editorial",
+        r"epidemiology", r"genomics?", r"neuroscience", r"dental", r"physician",
+        r"medtech", r"medical devices?", r"regulatory affairs",
     ]),
     (config.CONSULTING, [
         r"consult", r"consultants?", r"consulting", r"advisory", r"strategy",
@@ -64,6 +66,16 @@ KEYWORDS: list[tuple[str, list[str]]] = [
         r"android", r"gis",
     ]),
 ]
+
+# Not a fit for any channel: humanities roles with nothing else going for
+# them (legal, education, arts, policy...). Checked after every category
+# above, so "Health Policy Intern" or "Legal Operations Intern" still post.
+NO_FIT = re.compile(
+    r"\b(policy|public sector|public affairs|government|nonprofit|non-profit|"
+    r"education|museums?|arts?|legal|law|journalism|editorial|paralegal|"
+    r"litigation|compliance|teaching|teacher|tutor|recreation|ministry)\b",
+    re.I,
+)
 
 # Case-sensitive acronyms (so "it" the word doesn't match).
 CASE_SENSITIVE = {
@@ -157,19 +169,24 @@ def matches_category(title: str, category: str) -> bool:
     return category in _CS_PATTERNS and bool(_CS_PATTERNS[category].search(t))
 
 
-def classify(job: Job) -> str:
+def classify(job: Job) -> str | None:
+    """Category for the job, or None if it fits no channel (it's dropped)."""
     if is_consulting_firm(job.company) and not title_is_clearly_tech(job.title):
         return config.CONSULTING
-    if job.category_override:  # single-industry source, e.g. biotech
+    # Healthcare companies (Abbott, Amgen, Gilead...): every role goes to
+    # healthcare, software and finance included, unless it's consulting.
+    if job.category_override or is_healthcare_company(job.company):
         if matches_category(job.title, config.CONSULTING):
             return config.CONSULTING
-        return job.category_override
+        return job.category_override or config.HUMANITIES
     clearly_tech = title_is_clearly_tech(job.title)
     for category, _ in KEYWORDS:
         if category == config.BUSINESS and clearly_tech:
             continue
         if matches_category(job.title, category):
             return category
+    if NO_FIT.search(job.title) or job.hint_category == config.DROP:
+        return None
     if job.hint_category in config.CATEGORIES:
         return job.hint_category
     return config.PROGRAMS

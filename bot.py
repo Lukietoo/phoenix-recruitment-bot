@@ -74,6 +74,8 @@ def evaluate(jobs: list[Job], now: float) -> list[Candidate]:
         taken.update(keys)
         reason = filters.reject_reason(job, now=now)
         category = None if reason else classify(job)
+        if category is None and reason is None:
+            reason = "no matching channel"
         if category in config.MAJOR_AREA_CATEGORIES and not filters.passes_location_quality(job):
             category, reason = None, "outside major areas"
         out.append(Candidate(job, keys, category, reason))

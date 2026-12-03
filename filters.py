@@ -6,7 +6,7 @@ import re
 import time
 
 import config
-from good_companies import GOOD_COMPANIES
+from good_companies import GOOD_COMPANIES, HEALTHCARE_COMPANIES
 from sources import Job
 
 US_STATE_CODES = {
@@ -168,12 +168,30 @@ def _norm_company(name: str) -> str:
 
 
 _GOOD = {_norm_company(c) for c in GOOD_COMPANIES}
+_HEALTHCARE = {_norm_company(c) for c in HEALTHCARE_COMPANIES}
+
+
+def _company_in(company: str, names: set[str]) -> bool:
+    norm = _norm_company(company)
+    return any(norm == g or norm.startswith(g + " ") for g in names)
 
 
 def is_good_company(company: str) -> bool:
     """Company name starts with a name from good_companies.py (whole words)."""
-    norm = _norm_company(company)
-    return any(norm == g or norm.startswith(g + " ") for g in _GOOD)
+    return _company_in(company, _GOOD)
+
+
+# Company names that say they're in healthcare ("MaineHealth", "X Medical
+# Center", "Y Therapeutics"). "health(?!y)" so "Healthy Snacks" doesn't count.
+_HEALTH_NAME = re.compile(
+    r"health(?!y)|medical|hospital|\bclinic\b|pharma|therapeutic|bioscience|"
+    r"biotech|biopharma|life sciences|diagnostics|\bmedicine\b|oncology|"
+    r"genomics|\bdental\b|surgical", re.I)
+
+
+def is_healthcare_company(company: str) -> bool:
+    """On the HEALTHCARE_COMPANIES list, or a name that says healthcare."""
+    return _company_in(company, _HEALTHCARE) or bool(_HEALTH_NAME.search(company))
 
 
 _LOW_TITLE = re.compile("|".join(config.LOW_QUALITY_TITLE_PATTERNS), re.I)

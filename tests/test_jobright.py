@@ -67,3 +67,22 @@ def test_html_entities_and_escaped_pipes():
 def test_missing_table_raises():
     with pytest.raises(ParseError):
         parse_readme("# nothing here\n")
+
+
+def test_job_in_several_repos_keeps_the_useful_hint():
+    row = ("| Company | Job Title | Location | Work Model | Date Posted |\n"
+           "| --- | --- | --- | --- | --- |\n"
+           "| **[Menards](https://m.com)** | **[Management Internship](https://jobright.ai/jobs/info/abc)** "
+           "| Eau Claire, WI, United States | On Site | Dec 01 |\n")
+
+    class Resp:
+        text = row
+        def raise_for_status(self): pass
+
+    class Session:
+        def get(self, url, timeout): return Resp()
+
+    from sources import jobright
+    [j] = jobright.fetch({"2026-Public-Sector-Internship": config.DROP,
+                          "2026-Management-Internship": config.BUSINESS}, session=Session())
+    assert j.hint_category == config.BUSINESS
