@@ -17,12 +17,20 @@ channel, change it there.
 
 ## How it works
 
-1. **Fetch** listings from two public GitHub feeds:
+1. **Fetch** listings from four public GitHub feeds, in this priority order
+   (when a job is in several, the earliest source's copy is posted):
    - [SimplifyJobs Summer2027-Internships](https://github.com/SimplifyJobs/Summer2027-Internships)
      (`listings.json`, active + visible only)
    - Jobright (what intern-list.com uses): the job table in each
      `jobright-ai/2026-*-Internship` README. These only list the last 7 days.
-   If one source fails, the bot logs it and continues with the other.
+   - [DereC4/internships-and-newgrad](https://github.com/DereC4/internships-and-newgrad):
+     mostly tech; many rows duplicate Simplify.
+   - [cjxsez/underclassmen-opportunities](https://github.com/cjxsez/underclassmen-opportunities):
+     freshman/sophomore internships and programs (scholarship sections skipped).
+   If a source fails, the bot logs it and continues with the others.
+   **Adding a source:** write an adapter in `sources/`, register it in
+   `sources/__init__.py` and `config.py`. The first time the bot reads it, it
+   records the source's current jobs without posting, so there's no flood.
 2. **Filter** (`filters.py`): US only (any US location counts), no
    advanced-degree-only roles, nothing posted more than 14 days ago.
 3. **Classify** (`classify.py`): first matching rule wins:
@@ -117,6 +125,9 @@ bot.py              entry point: fetch → filter → classify → dedup → pos
 sources/            one adapter per feed, all returning the Job dataclass
   simplify.py
   jobright.py
+  derec.py
+  underclassmen.py
+  markdown.py       shared markdown-table helpers
 filters.py          US / degree / age filters
 classify.py         category rules and keyword lists
 slack_post.py       Block Kit message + posting with rate limiting
