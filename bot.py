@@ -47,15 +47,16 @@ def load_dotenv(path: str = ".env") -> None:
 
 
 def fetch_all(profile: dict) -> tuple[list[Job], int, set[str]]:
-    """Fetch every source in the profile.
-    Returns (jobs, failed_source_count, names_of_sources_that_worked)."""
+    """Fetch every source in the profile. Returns (jobs, failed_source_count,
+    names of the feeds that worked). A feed is a source, or one repo inside a
+    multi-repo source like Jobright."""
     jobs, failed, ok = [], 0, set()
     for name, options in profile["sources"]:
         try:
             got = fetch_source(name, options)
             log.info("%s: %d listings", name, len(got))
             jobs.extend(got)
-            ok.add(name)
+            ok.update({j.feed_name for j in got} or {name})
         except Exception as e:  # noqa: BLE001 - one source failing is OK
             log.error("source %s failed: %s", name, e)
             failed += 1
@@ -119,13 +120,13 @@ def run_profile(profile: dict, seen: dict[str, int], *, now: float,
     # live): record its current jobs quietly instead of posting its backlog.
     new_sources = {s for s in ok_sources if source_marker(s) not in seen}
     if not first_run and new_sources:
-        quiet = [c for c in new if c.job.source in new_sources]
-        new = [c for c in new if c.job.source not in new_sources]
+        quiet = [c for c in new if c.job.feed_name in new_sources]
+        new = [c for c in new if c.job.feed_name not in new_sources]
         if writes_state:
             for c in quiet:
                 mark_seen(seen, c, now)
             stats["seeded"] += len(quiet)
-        log.info("new source(s) %s: recorded %d jobs without posting",
+        log.info("new feed(s) %s: recorded %d jobs without posting",
                  sorted(new_sources), len(quiet))
     if writes_state:
         for s in ok_sources:  # refreshed every run so they're never pruned

@@ -16,6 +16,16 @@ class Job:
     degrees: list[str] = field(default_factory=list)
     sponsorship: str | None = None
     terms: list[str] = field(default_factory=list)  # e.g. ["Summer 2027"]
+    # Set by single-industry sources (e.g. biotech): post to this category
+    # unless the job is consulting. Overrides keyword sorting.
+    category_override: str | None = None
+    # Sub-feed within a source (e.g. "jobright/2026-HR-Internship"), so a
+    # newly added repo gets its own quiet first read. None = the source itself.
+    feed: str | None = None
+
+    @property
+    def feed_name(self) -> str:
+        return self.feed or self.source
 
 
 SOURCE_LABELS = {
@@ -23,6 +33,8 @@ SOURCE_LABELS = {
     "jobright": "intern-list.com (Jobright)",
     "derec": "DereC4 internships-and-newgrad",
     "underclassmen": "Underclassmen Opportunities",
+    "biotech": "Biotech Internships (vinaynarahari)",
+    "notify": "Notify Business & Finance",
 }
 
 
@@ -53,6 +65,14 @@ def fetch_source(name: str, options: dict, session=None) -> list[Job]:
     if name == "jobright":
         from sources import jobright
         return jobright.fetch(options["repos"], session=session)
+    if name == "biotech":  # same listings.json format as SimplifyJobs
+        from sources import simplify
+        return simplify.fetch(options["url"], session=session, source="biotech",
+                              category_hints={},
+                              category_override=options.get("category_override"))
+    if name == "notify":
+        from sources import notify
+        return notify.fetch(options["url"], session=session)
     if name == "derec":
         from sources import derec
         return derec.fetch(options["url"], session=session)

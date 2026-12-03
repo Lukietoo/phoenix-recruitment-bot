@@ -40,10 +40,10 @@ def run(monkeypatch, jobs, seen, first_run=False, poster=None, known_sources=Non
     """Run one profile. Unless first_run, every source counts as already read
     (pass known_sources to pretend only some were)."""
     if not first_run:
-        for src in (known_sources if known_sources is not None else {j.source for j in jobs}):
+        for src in (known_sources if known_sources is not None else {j.feed_name for j in jobs}):
             seen.setdefault(bot.source_marker(src), int(NOW))
     monkeypatch.setattr(bot, "fetch_all",
-                        lambda profile: (jobs, 0, {j.source for j in jobs}))
+                        lambda profile: (jobs, 0, {j.feed_name for j in jobs}))
     poster = poster or FakePoster()
     args = dict(now=NOW, first_run=first_run, dry_run=False, test_channel=None,
                 poster=poster, max_posts=None)
@@ -235,3 +235,15 @@ def test_failed_source_is_not_marked_read(monkeypatch):
     bot.run_profile(PROFILE, seen, now=NOW, first_run=False, dry_run=False,
                     test_channel=None, poster=FakePoster(), max_posts=None)
     assert bot.source_marker("underclassmen") not in seen
+
+
+def test_new_jobright_repo_is_read_quietly(monkeypatch):
+    old = job("Supply Chain Intern", source="jobright")
+    old.feed = "jobright/2026-Business-Analyst-Internship"
+    added = job("HR Intern", source="jobright")
+    added.feed = "jobright/2026-HR-Internship"
+    seen = {}
+    stats, poster = run(monkeypatch, [old, added], seen,
+                        known_sources={"jobright/2026-Business-Analyst-Internship"})
+    assert [p[1].split(" — ")[0] for p in poster.posts] == ["[Internship] Supply Chain Intern"]
+    assert stats["seeded"] == 1 and state.dedup_key(added) in seen

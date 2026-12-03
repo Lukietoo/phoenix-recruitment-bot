@@ -38,6 +38,15 @@ JOBRIGHT_INTERN_REPOS = {
     "2026-Marketing-Internship": BUSINESS,
     "2026-Design-Internship": TECH,
     "2026-Public-Sector-Internship": HUMANITIES,
+    "2026-Account-Internship": BUSINESS,
+    "2026-Management-Internship": BUSINESS,
+    "2026-Sales-Internship": BUSINESS,
+    "2026-HR-Internship": BUSINESS,
+    "2026-Support-Internship": BUSINESS,
+    "2026-Legal-Internship": HUMANITIES,
+    "2026-Education-Internship": HUMANITIES,
+    "2026-Art-Internship": HUMANITIES,
+    "2026-Engineer-Internship": TECH,
 }
 
 PROFILES = {
@@ -56,6 +65,15 @@ PROFILES = {
                        "Summer2027-Internships/dev/.github/scripts/listings.json",
             }),
             ("jobright", {"repos": JOBRIGHT_INTERN_REPOS}),
+            ("biotech", {
+                "url": "https://raw.githubusercontent.com/vinaynarahari/"
+                       "Summer2027-Biotech-Internships/main/site/listings.json",
+                "category_override": HUMANITIES,
+            }),
+            ("notify", {
+                "url": "https://raw.githubusercontent.com/notify-careers/"
+                       "summer-2027-business-finance-internships-us/main/README.md",
+            }),
             ("derec", {
                 "url": "https://raw.githubusercontent.com/DereC4/"
                        "internships-and-newgrad/main/README.md",

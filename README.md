@@ -17,12 +17,20 @@ channel, change it there.
 
 ## How it works
 
-1. **Fetch** listings from four public GitHub feeds, in this priority order
+1. **Fetch** listings from six public GitHub feeds, in this priority order
    (when a job is in several, the earliest source's copy is posted):
    - [SimplifyJobs Summer2027-Internships](https://github.com/SimplifyJobs/Summer2027-Internships)
      (`listings.json`, active + visible only)
-   - Jobright (what intern-list.com uses): the job table in each
-     `jobright-ai/2026-*-Internship` README. These only list the last 7 days.
+   - Jobright (what intern-list.com uses): the job table in 17
+     `jobright-ai/2026-*-Internship` READMEs (SWE, data, business analyst,
+     consultant, PM, marketing, design, public sector, accounting, management,
+     sales, HR, support, legal, education, art, engineering). These only list
+     the last 7 days.
+   - [vinaynarahari/Summer2027-Biotech-Internships](https://github.com/vinaynarahari/Summer2027-Biotech-Internships):
+     biotech/pharma/life-science roles from 100+ companies (`site/listings.json`,
+     same format as Simplify). All go to the healthcare channel unless consulting.
+   - [notify-careers/summer-2027-business-finance-internships-us](https://github.com/notify-careers/summer-2027-business-finance-internships-us):
+     finance, accounting and consulting; refreshed weekly.
    - [DereC4/internships-and-newgrad](https://github.com/DereC4/internships-and-newgrad):
      mostly tech; many rows duplicate Simplify.
    - [cjxsez/underclassmen-opportunities](https://github.com/cjxsez/underclassmen-opportunities):
@@ -31,6 +39,8 @@ channel, change it there.
    **Adding a source:** write an adapter in `sources/`, register it in
    `sources/__init__.py` and `config.py`. The first time the bot reads it, it
    records the source's current jobs without posting, so there's no flood.
+   Each Jobright repo counts separately, so adding a repo to
+   `JOBRIGHT_INTERN_REPOS` is safe too.
 2. **Filter** (`filters.py`): US only (any US location counts), no
    advanced-degree-only roles, nothing posted more than 14 days ago.
 3. **Classify** (`classify.py`): first matching rule wins:
@@ -125,6 +135,7 @@ bot.py              entry point: fetch → filter → classify → dedup → pos
 sources/            one adapter per feed, all returning the Job dataclass
   simplify.py
   jobright.py
+  notify.py
   derec.py
   underclassmen.py
   markdown.py       shared markdown-table helpers

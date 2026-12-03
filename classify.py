@@ -5,6 +5,7 @@ whole-word and case-insensitive on the title (except IT/HR, which must be
 uppercase so we don't match the word "it").
 
 0. Company is a consulting firm -> consulting, unless the title is clearly tech
+   0b. Single-industry sources (biotech) -> their category, unless consulting
 1. programs
 2. humanities / healthcare / medicine
 3. consulting
@@ -158,6 +159,10 @@ def matches_category(title: str, category: str) -> bool:
 def classify(job: Job) -> str:
     if is_consulting_firm(job.company) and not title_is_clearly_tech(job.title):
         return config.CONSULTING
+    if job.category_override:  # single-industry source, e.g. biotech
+        if matches_category(job.title, config.CONSULTING):
+            return config.CONSULTING
+        return job.category_override
     clearly_tech = title_is_clearly_tech(job.title)
     for category, _ in KEYWORDS:
         if category == config.BUSINESS and clearly_tech:

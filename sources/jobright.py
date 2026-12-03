@@ -122,6 +122,7 @@ def fetch(repos: dict[str, str], session=None) -> list[Job]:
             continue
         ok += 1
         for job in jobs:
+            job.feed = f"jobright/{repo}"
             if job.id not in seen_ids:  # same job can appear in several repos
                 seen_ids.add(job.id)
                 out.append(job)
