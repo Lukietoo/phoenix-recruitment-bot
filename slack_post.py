@@ -41,12 +41,16 @@ def format_terms(terms: list[str], limit: int = 3) -> str:
     return f"{shown} +{extra} more" if extra > 0 else shown
 
 
-def format_posted(date_posted: int | None, now: float | None = None) -> str:
-    if date_posted is None:
+def format_date(ts: int | float | None) -> str:
+    """Unix seconds -> "12/03/26" (UTC calendar day), or "Unknown"."""
+    if ts is None:
         return "Unknown"
-    now = now if now is not None else time.time()
-    days = max(0, int((now - date_posted) // 86400))
-    return "Posted today" if days == 0 else f"Posted {days}d ago"
+    return time.strftime("%m/%d/%y", time.gmtime(ts))
+
+
+def format_posted(date_posted: int | None, now: float | None = None) -> str:
+    """Date the company posted the job, as it appears in Slack: "12/03/26"."""
+    return format_date(date_posted)
 
 
 def build_message(job: Job, category: str, job_label: str = "Internship",
@@ -98,6 +102,16 @@ class SlackPoster:
         self.delay = delay
         self.sleep = sleep
         self._posted_once = False
+        self.last_permalink: str | None = None  # link to the last successful post
+
+    def _permalink(self, response) -> str | None:
+        try:
+            r = self.client.chat_getPermalink(channel=response["channel"],
+                                              message_ts=response["ts"])
+            return r.get("permalink")
+        except Exception as e:  # noqa: BLE001 - a missing link isn't fatal
+            log.warning("couldn't get permalink: %s", e)
+            return None
 
     def post(self, channel: str, blocks: list[dict], text: str) -> bool:
         from slack_sdk.errors import SlackApiError
@@ -105,12 +119,14 @@ class SlackPoster:
         if self._posted_once:
             self.sleep(self.delay)
         self._posted_once = True
+        self.last_permalink = None
         for attempt in (1, 2):
             try:
-                self.client.chat_postMessage(
+                response = self.client.chat_postMessage(
                     channel=channel, blocks=blocks, text=text,
                     unfurl_links=False, unfurl_media=False,
                 )
+                self.last_permalink = self._permalink(response)
                 return True
             except SlackApiError as e:
                 status = getattr(e.response, "status_code", None)

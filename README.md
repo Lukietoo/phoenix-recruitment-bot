@@ -17,7 +17,7 @@ channel, change it there.
 
 ## How it works
 
-1. **Fetch** listings from seven public GitHub feeds, in this priority order
+1. **Fetch** listings from six public GitHub feeds, in this priority order
    (when a job is in several, the earliest source's copy is posted):
    - [SimplifyJobs Summer2027-Internships](https://github.com/SimplifyJobs/Summer2027-Internships)
      (`listings.json`, active + visible only)
@@ -26,9 +26,6 @@ channel, change it there.
      consultant, PM, marketing, design, public sector, accounting, management,
      sales, HR, support, legal, education, art, engineering). These only list
      the last 7 days.
-   - [vinaynarahari/Summer2027-Biotech-Internships](https://github.com/vinaynarahari/Summer2027-Biotech-Internships):
-     biotech/pharma/life-science roles from 100+ companies (`site/listings.json`,
-     same format as Simplify). All go to the healthcare channel unless consulting.
    - [notify-careers/summer-2027-business-finance-internships-us](https://github.com/notify-careers/summer-2027-business-finance-internships-us):
      finance, accounting and consulting; refreshed weekly.
    - [SpeedyApply](https://github.com/speedyapply) 2027-SWE-College-Jobs and
@@ -110,6 +107,64 @@ appearing from the second run on.
 > GitHub disables scheduled workflows after 60 days without repo activity. The
 > bot commits `seen.json` almost every run, which counts as activity.
 
+### 4. Optional: Google Sheet log
+
+Every job the bot posts is also added to a Google Sheet, newest at the top.
+Members get comment access only; the bot is the only thing that writes rows.
+
+**Tabs:** All Jobs, one per channel (Consulting, Business & Finance, CS &
+Tech, Healthcare, Programs), Underclassmen, and a Consulting Tracker (last
+posting and counts per firm). **Columns:** Date Added, Date Posted, Company,
+Role, Channel, Location, Term, Apply Link, Source, Tags (Consulting firm,
+Healthcare company, Well-known company, Underclassmen), Slack Post.
+
+1. In the Google account that should own it (ideally a club account), create
+   a blank Google Sheet, e.g. "Phoenix Internship Tracker".
+2. **Extensions → Apps Script.** Delete the sample code, paste in all of
+   [`apps_script/Code.gs`](apps_script/Code.gs), and save.
+3. In the toolbar's function menu pick **setup**, click **Run**, and allow the
+   permissions it asks for (Google warns that the app isn't verified because
+   it's your own script: **Advanced → Go to … → Allow**). When it finishes,
+   open the **Execution log** and copy the bot token it printed.
+4. **Deploy → New deployment →** gear icon **→ Web app.** Execute as **Me**;
+   Who has access **Anyone** (the bot can't sign in to Google; the token is
+   what protects it). **Deploy** and copy the **Web app URL**.
+5. In the GitHub repo, **Settings → Secrets and variables → Actions**, add
+   `SHEETS_WEBHOOK_URL` (the URL) and `SHEETS_WEBHOOK_TOKEN` (the token).
+6. **Share** the sheet with members as **Commenter** (or set General access to
+   "Anyone with the link: Commenter").
+
+The sheet fills with jobs posted from then on. If the sheet can't be reached,
+the run still posts to Slack and the rows wait in `sheet_queue.json` for the
+next run. After editing `Code.gs`, use **Deploy → Manage deployments → Edit →
+New version** so the URL stays the same.
+
+### 5. Recommended: an outside timer
+
+GitHub starts scheduled runs late or skips them (in the first week it ran 19
+of ~380). A free timer at [cron-job.org](https://cron-job.org) can start the
+workflow every 30 minutes instead; GitHub's own schedule stays as a backup,
+and the workflow never runs twice at once.
+
+1. **GitHub token:** your avatar → **Settings → Developer settings →
+   Personal access tokens → Fine-grained tokens → Generate new token.**
+   Repository access: **Only select repositories →** this repo. Repository
+   permissions: **Actions → Read and write.** Nothing else. Copy the token.
+2. **cron-job.org:** sign up, then **Create cronjob**:
+   - URL: `https://api.github.com/repos/Lukietoo/phoenix-recruitment-bot/actions/workflows/post-jobs.yml/dispatches`
+   - Schedule: every 30 minutes (custom: minutes `7,37`, every hour)
+   - Advanced → Request method: **POST**
+   - Headers:
+     - `Accept: application/vnd.github+json`
+     - `Authorization: Bearer <your token>`
+     - `X-GitHub-Api-Version: 2022-11-28`
+     - `Content-Type: application/json`
+   - Request body: `{"ref":"main"}`
+3. Save and use **Test run**: a working setup answers **HTTP 204**, and a new
+   "Manually run" entry appears in the repo's Actions tab.
+
+When the token expires, generate a new one and paste it into the cronjob.
+
 ## Running locally
 
 ```bash
@@ -161,6 +216,8 @@ filters.py          US / degree / age filters
 classify.py         category rules and keyword lists
 slack_post.py       Block Kit message + posting with rate limiting
 state.py            seen.json + dedup keys
+sheets.py           Google Sheet rows (sent to apps_script/Code.gs)
+apps_script/        the Apps Script to paste into the Google Sheet
 config.py           channels, sources, firm lists, areas, limits
 good_companies.py   well-known employers (tech/business location exception)
 report.py           live volume report (dev tool)

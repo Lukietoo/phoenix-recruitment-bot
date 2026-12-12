@@ -145,11 +145,18 @@ def _company_matches(company: str, names: list[str]) -> bool:
     return False
 
 
-def is_consulting_firm(company: str) -> bool:
+def consulting_firm_name(company: str) -> str | None:
+    """The firm's name from CONSULTING_FIRMS ("EY"), or None."""
     if _company_matches(company, config.CONSULTING_FIRM_EXCLUDES):
-        return False
-    return any(_company_matches(company, aliases)
-               for aliases in config.CONSULTING_FIRMS.values())
+        return None
+    for name, aliases in config.CONSULTING_FIRMS.items():
+        if _company_matches(company, aliases):
+            return name
+    return None
+
+
+def is_consulting_firm(company: str) -> bool:
+    return consulting_firm_name(company) is not None
 
 
 def is_sponsor(company: str) -> bool:

@@ -159,7 +159,7 @@ def test_message_format():
         "*<https://example.com/apply|[Internship] Strategy &lt;Intern&gt; — A&amp;B>*")
     fields = [f["text"] for f in blocks[1]["fields"]]
     assert fields[1] == "*Location*\nNew York, NY; San Francisco, CA; Los Angeles, CA +2 more"
-    assert fields[2] == "*Date Posted*\nPosted 3d ago"
+    assert fields[2] == "*Date Posted*\n" + time.strftime("%m/%d/%y", time.gmtime(j.date_posted))
     assert blocks[2]["elements"][0]["url"] == j.url
     assert blocks[3]["elements"][0]["text"] == "Source: SimplifyJobs • Consulting"
     assert text.startswith("[Internship] Strategy <Intern> — A&B")
@@ -247,3 +247,10 @@ def test_new_jobright_repo_is_read_quietly(monkeypatch):
                         known_sources={"jobright/2026-Business-Analyst-Internship"})
     assert [p[1].split(" — ")[0] for p in poster.posts] == ["[Internship] Supply Chain Intern"]
     assert stats["seeded"] == 1 and state.dedup_key(added) in seen
+
+
+def test_date_posted_is_a_real_date():
+    from datetime import datetime, timezone
+    from slack_post import format_date
+    assert format_date(datetime(2026, 12, 3, 15, tzinfo=timezone.utc).timestamp()) == "12/03/26"
+    assert format_date(None) == "Unknown"

@@ -6,6 +6,8 @@ Env vars:
   TEST_CHANNEL     send every post to this channel instead of the real ones.
                    Skips first-run seeding and never writes seen.json.
   MAX_POSTS        cap on total posts this run (default: 5 with TEST_CHANNEL)
+  SHEETS_WEBHOOK_URL, SHEETS_WEBHOOK_TOKEN
+                   Google Sheet web app (apps_script/Code.gs); optional
 """
 import logging
 import os
@@ -16,6 +18,7 @@ from dataclasses import dataclass
 
 import config
 import filters
+import sheets
 import state
 from classify import classify, target_categories
 from slack_post import (SlackPoster, build_message, format_locations,
@@ -132,7 +135,7 @@ def run_profile(profile: dict, seen: dict[str, int], *, now: float,
              len(new), len(rejected))
 
     stats = {"posted": 0, "failed": 0, "overflow": 0, "seeded": 0,
-             "failed_sources": failed_sources}
+             "failed_sources": failed_sources, "sheet_rows": []}
     writes_state = not dry_run and not test_channel
     if writes_state:
         for c in rejected:  # never re-check filtered-out jobs
@@ -185,10 +188,12 @@ def run_profile(profile: dict, seen: dict[str, int], *, now: float,
                 plan[ch].append(c)
             continue
 
-        results = []
+        results, slack_link = [], None
         for cat in target_categories(c.job, c.category):
             blocks, text = build_message(c.job, cat, profile["label"], now=now)
             results.append(poster.post(test_channel or channels[cat], blocks, text))
+            if len(results) == 1:
+                slack_link = getattr(poster, "last_permalink", None)
             if not results[0]:
                 break  # main post failed; leave unseen and retry next run
         if results[0]:
@@ -197,6 +202,8 @@ def run_profile(profile: dict, seen: dict[str, int], *, now: float,
             stats["posted"] += 1
             if not test_channel:
                 mark_seen(seen, c, now)
+                stats["sheet_rows"].append(
+                    sheets.build_row(c.job, c.category, c.keys[0], now, slack_link))
         if not all(results):
             stats["failed"] += 1
 
@@ -248,6 +255,7 @@ def main() -> int:
                  "max %s posts", test_channel, max_posts)
 
     exit_code = 0
+    sheet_rows: list[dict] = []
     try:
         for name in config.ACTIVE_PROFILES:
             try:
@@ -259,6 +267,7 @@ def main() -> int:
                 log.error("profile %s: %s", name, e)
                 exit_code = 1
                 continue
+            sheet_rows.extend(stats.pop("sheet_rows"))
             log.info("profile %s: %s", name, stats)
             if stats["failed_sources"]:
                 print("::warning::a source failed this run; see log")
@@ -268,6 +277,10 @@ def main() -> int:
         if not dry_run and not test_channel:
             state.save_seen(seen)
             log.info("saved %d seen keys", len(seen))
+            # Log the posted jobs to the Google Sheet (if it's set up). A
+            # failure never fails the run; rows wait in sheet_queue.json.
+            sheets.flush(sheet_rows, os.environ.get("SHEETS_WEBHOOK_URL"),
+                         os.environ.get("SHEETS_WEBHOOK_TOKEN"))
     return exit_code
 
 

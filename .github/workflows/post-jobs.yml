@@ -38,14 +38,18 @@ jobs:
       - name: Run bot
         env:
           SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
+          SHEETS_WEBHOOK_URL: ${{ secrets.SHEETS_WEBHOOK_URL }}
+          SHEETS_WEBHOOK_TOKEN: ${{ secrets.SHEETS_WEBHOOK_TOKEN }}
           DRY_RUN: ${{ inputs.dry_run && '1' || '' }}
         run: python bot.py
 
       - name: Commit seen.json
         if: always()
         run: |
-          if git diff --quiet -- seen.json; then
-            echo "seen.json unchanged"
+          # sheet_queue.json holds rows the Google Sheet didn't accept yet.
+          if git diff --quiet -- seen.json && git diff --quiet -- sheet_queue.json \
+             && [ -z "$(git ls-files --others --exclude-standard sheet_queue.json)" ]; then
+            echo "nothing changed"
             exit 0
           fi
           git config user.name "github-actions[bot]"
@@ -54,15 +58,24 @@ jobs:
           # run, keep both sets of keys rather than failing and losing the
           # record of what was just posted (which would cause duplicates).
           cp seen.json "$RUNNER_TEMP/run_seen.json"
+          if [ -f sheet_queue.json ]; then cp sheet_queue.json "$RUNNER_TEMP/run_queue.json"; fi
           for i in 1 2 3; do
             git fetch --quiet origin main
             git reset --quiet --hard origin/main
             python state.py merge "$RUNNER_TEMP/run_seen.json"
-            if git diff --quiet -- seen.json; then
+            # The queue is only written by the bot, so this run's copy wins.
+            if [ -f "$RUNNER_TEMP/run_queue.json" ]; then
+              cp "$RUNNER_TEMP/run_queue.json" sheet_queue.json
+            else
+              rm -f sheet_queue.json
+            fi
+            if git diff --quiet -- seen.json sheet_queue.json \
+               && [ -z "$(git ls-files --others --exclude-standard sheet_queue.json)" ]; then
               echo "nothing new to commit"
               exit 0
             fi
             git add seen.json
+            git add -A -- sheet_queue.json 2>/dev/null || true  # may not exist
             git commit --quiet -m "Update seen.json [skip ci]"
             git push --quiet origin HEAD:main && exit 0
             sleep 5

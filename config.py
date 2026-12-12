@@ -69,11 +69,13 @@ PROFILES = {
                        "Summer2027-Internships/dev/.github/scripts/listings.json",
             }),
             ("jobright", {"repos": JOBRIGHT_INTERN_REPOS}),
-            ("biotech", {
-                "url": "https://raw.githubusercontent.com/vinaynarahari/"
-                       "Summer2027-Biotech-Internships/main/site/listings.json",
-                "category_override": HUMANITIES,
-            }),
+            # Removed 2026-12-11: the repo was deleted (404). Same listings.json
+            # format as Simplify; uncomment if it comes back.
+            # ("biotech", {
+            #     "url": "https://raw.githubusercontent.com/vinaynarahari/"
+            #            "Summer2027-Biotech-Internships/main/site/listings.json",
+            #     "category_override": HUMANITIES,
+            # }),
             ("notify", {
                 "url": "https://raw.githubusercontent.com/notify-careers/"
                        "summer-2027-business-finance-internships-us/main/README.md",
