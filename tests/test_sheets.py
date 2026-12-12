@@ -77,7 +77,7 @@ def test_flush_skipped_without_config(tmp_path):
 
 
 def test_bot_collects_rows_only_for_posted_jobs(monkeypatch):
-    posted, failed = job("Supply Chain Intern", "Acme"), job("Clinical Intern", "Acme")
+    posted, failed = job("Supply Chain Intern", "Google"), job("Clinical Intern", "Acme")
     monkeypatch.setattr(bot, "fetch_all", lambda p: ([posted, failed], 0, {"simplify"}))
 
     class Poster:
@@ -97,7 +97,7 @@ def test_bot_collects_rows_only_for_posted_jobs(monkeypatch):
 
 
 def test_test_channel_posts_are_not_logged(monkeypatch):
-    monkeypatch.setattr(bot, "fetch_all", lambda p: ([job("Supply Chain Intern", "Acme")], 0, {"simplify"}))
+    monkeypatch.setattr(bot, "fetch_all", lambda p: ([job("Supply Chain Intern", "Google")], 0, {"simplify"}))
 
     class Poster:
         last_permalink = "x"
@@ -117,3 +117,48 @@ def test_poster_saves_permalink():
 
     p = SlackPoster(Client(), sleep=lambda s: None)
     assert p.post("c", [], "t") and p.last_permalink.endswith("/p12")
+
+
+def test_smaller_tech_business_companies_go_to_sheet_only(monkeypatch):
+    big = job("Software Engineer Intern", "Google")
+    small = job("Software Engineer Intern II", "Tiny Startup")          # major city, small co
+    small_biz = job("Finance Intern", "Local Credit Union")
+    health = job("Clinical Research Intern", "Small Clinic LLC")        # other channels: all
+    consult = job("Consulting Intern", "Plante Moran")
+    jobs = [big, small, small_biz, health, consult]
+    monkeypatch.setattr(bot, "fetch_all", lambda p: (jobs, 0, {"simplify"}))
+    posts = []
+
+    class Poster:
+        last_permalink = "https://slack/p"
+        def post(self, channel, blocks, text):
+            posts.append(text.split(" — ")[0])
+            return True
+
+    seen = {bot.source_marker("simplify"): int(NOW)}
+    stats = bot.run_profile(config.PROFILES["intern"], seen, now=NOW, first_run=False,
+                            dry_run=False, test_channel=None, poster=Poster(), max_posts=None)
+    assert sorted(posts) == sorted([
+        "[Internship] Software Engineer Intern", "[Internship] Clinical Research Intern",
+        "[Internship] Consulting Intern"])
+    assert stats["sheet_only"] == 2
+    roles = {r["role"]: r for r in stats["sheet_rows"]}
+    assert set(roles) == {"Software Engineer Intern", "Software Engineer Intern II", "Finance Intern",
+                          "Clinical Research Intern", "Consulting Intern"}
+    assert roles["Software Engineer Intern II"]["slack_url"] == ""
+    assert all(any(k in seen for k in state.dedup_keys(j)) for j in jobs)  # nothing re-sent
+
+
+def test_sheet_only_jobs_skip_the_slack_cap(monkeypatch):
+    monkeypatch.setattr(config, "MAX_POSTS_PER_CHANNEL", 1)
+    jobs = [job(f"Data Analyst Intern {i}", f"Small Co {i}") for i in range(5)]
+    monkeypatch.setattr(bot, "fetch_all", lambda p: (jobs, 0, {"simplify"}))
+
+    class Poster:
+        last_permalink = None
+        def post(self, *a): raise AssertionError("should not post")
+
+    stats = bot.run_profile(config.PROFILES["intern"], {bot.source_marker("simplify"): int(NOW)},
+                            now=NOW, first_run=False, dry_run=False, test_channel=None,
+                            poster=Poster(), max_posts=None)
+    assert stats["sheet_only"] == 5 and len(stats["sheet_rows"]) == 5 and stats["overflow"] == 0

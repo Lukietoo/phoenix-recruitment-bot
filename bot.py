@@ -20,7 +20,7 @@ import config
 import filters
 import sheets
 import state
-from classify import classify, target_categories
+from classify import classify, is_consulting_firm, is_sponsor, target_categories
 from slack_post import (SlackPoster, build_message, format_locations,
                         format_posted, format_terms)
 from sources import Job, fetch_source, normalize
@@ -110,6 +110,16 @@ def source_marker(name: str) -> str:
     return f"__source__|{name}"
 
 
+def goes_to_slack(c: "Candidate") -> bool:
+    """Tech/business jobs only reach Slack at well-known companies; every
+    other channel posts everything. The rest still go to the sheet."""
+    if c.category not in config.SLACK_GOOD_COMPANIES_ONLY:
+        return True
+    company = c.job.company
+    return (filters.is_good_company(company) or is_consulting_firm(company)
+            or is_sponsor(company))
+
+
 def _sort_key(c: Candidate):
     # oldest first; unknown dates last
     return (c.job.date_posted is None, c.job.date_posted or 0)
@@ -135,7 +145,7 @@ def run_profile(profile: dict, seen: dict[str, int], *, now: float,
              len(new), len(rejected))
 
     stats = {"posted": 0, "failed": 0, "overflow": 0, "seeded": 0,
-             "failed_sources": failed_sources, "sheet_rows": []}
+             "failed_sources": failed_sources, "sheet_rows": [], "sheet_only": 0}
     writes_state = not dry_run and not test_channel
     if writes_state:
         for c in rejected:  # never re-check filtered-out jobs
@@ -173,7 +183,18 @@ def run_profile(profile: dict, seen: dict[str, int], *, now: float,
     per_channel = defaultdict(int)
     plan: dict[str, list[Candidate]] = defaultdict(list)
     total = 0
+    sheet_only = []
     for c in new:
+        if not goes_to_slack(c):
+            # Smaller company in tech/business: sheet only, no Slack post and
+            # no per-channel cap. Recorded now; the sheet queue retries it.
+            stats["sheet_only"] += 1
+            sheet_only.append(c)
+            if writes_state:
+                mark_seen(seen, c, now)
+                stats["sheet_rows"].append(
+                    sheets.build_row(c.job, c.category, c.keys[0], now, None))
+            continue
         targets = [channels[cat] for cat in target_categories(c.job, c.category)]
         if any(per_channel[ch] >= config.MAX_POSTS_PER_CHANNEL for ch in targets) \
                 or (max_posts is not None and total >= max_posts):
@@ -209,6 +230,11 @@ def run_profile(profile: dict, seen: dict[str, int], *, now: float,
 
     if dry_run:
         print_plan(profile, plan, stats, now)
+        by_ch = defaultdict(int)
+        for c in sheet_only:
+            by_ch[channels[c.category]] += 1
+        print(f"Sheet only (smaller companies, not posted to Slack): "
+              f"{len(sheet_only)} {dict(by_ch)}")
     return stats
 
 

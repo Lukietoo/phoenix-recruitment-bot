@@ -15,7 +15,7 @@ NOW = time.time()
 PROFILE = config.PROFILES["intern"]
 
 
-def job(title, company="Acme", loc="New York, NY", source="simplify", age_days=1, **kw):
+def job(title, company="Google", loc="New York, NY", source="simplify", age_days=1, **kw):
     return Job(id=title, source=source, company=company, title=title, locations=[loc],
                url=f"https://example.com/{title.replace(' ', '-')}",
                date_posted=int(NOW - age_days * 86400), **kw)
@@ -206,7 +206,7 @@ def test_sponsor_cross_post_failure_does_not_duplicate_main_post(monkeypatch):
             return ok
 
     seen = {}
-    j = job("Supply Chain Intern")
+    j = job("Supply Chain Intern", "Acme")  # a sponsor, not on the good list
     stats, poster = run(monkeypatch, [j], seen, poster=Poster())
     assert [p[0] for p in poster.posts] == ["intern-business-finance-banking",
                                             "intern-consulting"]

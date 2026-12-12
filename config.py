@@ -161,6 +161,11 @@ MAJOR_AREA_CITIES = {
 }
 MAJOR_AREA_ALLOW_REMOTE = True
 
+# Slack only gets well-known companies (good_companies.py, consulting firms,
+# sponsors) in these channels. The other jobs in these categories still go to
+# the Google Sheet, which keeps the full list.
+SLACK_GOOD_COMPANIES_ONLY = [TECH, BUSINESS]
+
 # Low-quality listings, dropped in every channel.
 LOW_QUALITY_TITLE_PATTERNS = [
     r"\bunpaid\b", r"\(volunteer\)", r"\bvolunteer (intern|internship|position|role)s?\b",

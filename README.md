@@ -109,7 +109,12 @@ appearing from the second run on.
 
 ### 4. Optional: Google Sheet log
 
-Every job the bot posts is also added to a Google Sheet, newest at the top.
+The Google Sheet is the full list: every job that passes the filters, newest
+at the top. Slack is the highlights: in the tech and business channels, only
+well-known companies (`good_companies.py`, consulting firms, sponsors) are
+posted; smaller companies there go to the sheet only. Consulting, healthcare
+and programs post everything to Slack. (`SLACK_GOOD_COMPANIES_ONLY` in
+`config.py`.)
 Members get comment access only; the bot is the only thing that writes rows.
 
 **Tabs:** All Jobs, one per channel (Consulting, Business & Finance, CS &
