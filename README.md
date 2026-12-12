@@ -113,10 +113,9 @@ Every job the bot posts is also added to a Google Sheet, newest at the top.
 Members get comment access only; the bot is the only thing that writes rows.
 
 **Tabs:** All Jobs, one per channel (Consulting, Business & Finance, CS &
-Tech, Healthcare, Programs), Underclassmen, and a Consulting Tracker (last
-posting and counts per firm). **Columns:** Date Added, Date Posted, Company,
-Role, Channel, Location, Term, Apply Link, Source, Tags (Consulting firm,
-Healthcare company, Well-known company, Underclassmen), Slack Post.
+Tech, Healthcare, Programs), and Underclassmen. **Columns:** Company, Role,
+Application Link, Location, Channel, Date Posted, Date Added, Term (plus two
+hidden columns the script uses: Key, to skip duplicates, and Underclassmen).
 
 1. In the Google account that should own it (ideally a club account), create
    a blank Google Sheet, e.g. "Phoenix Internship Tracker".
@@ -133,6 +132,14 @@ Healthcare company, Well-known company, Underclassmen), Slack Post.
    `SHEETS_WEBHOOK_URL` (the URL) and `SHEETS_WEBHOOK_TOKEN` (the token).
 6. **Share** the sheet with members as **Commenter** (or set General access to
    "Anyone with the link: Commenter").
+
+**Updating a sheet made with the earlier version** (the one with Tags, Slack
+Post and a Consulting Tracker tab): paste the new `Code.gs` over the old one
+and save, then **Deploy → Manage deployments →** pencil icon **→ Version: New
+version → Deploy** (the URL stays the same). Then pick **migrateLayout** in
+the function menu and **Run** it once. It moves existing rows into the new
+column order and removes the Consulting Tracker tab; running it again is
+harmless. Don't run `setup` again.
 
 The sheet fills with jobs posted from then on. If the sheet can't be reached,
 the run still posts to Slack and the rows wait in `sheet_queue.json` for the
