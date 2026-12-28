@@ -50,19 +50,28 @@ def load_dotenv(path: str = ".env") -> None:
 
 
 def fetch_all(profile: dict) -> tuple[list[Job], int, set[str]]:
-    """Fetch every source in the profile. Returns (jobs, failed_source_count,
+    """Fetch every source in the profile. Returns (jobs, failed_feed_count,
     names of the feeds that worked). A feed is a source, or one repo inside a
-    multi-repo source like Jobright."""
+    multi-repo source like Jobright. Track successful reads independently of
+    returned jobs, because a feed may be empty or entirely deduplicated."""
     jobs, failed, ok = [], 0, set()
     for name, options in profile["sources"]:
+        multi_feed = name in ("jobright", "speedyapply")
+        expected = ({f"{name}/{repo}" for repo in options.get("repos", {})}
+                    if multi_feed else {name})
+        read_feeds: set[str] = set()
         try:
-            got = [normalize(j) for j in fetch_source(name, options)]
+            got = [normalize(j) for j in fetch_source(
+                name, options, successful_feeds=read_feeds)]
+            if not multi_feed:
+                read_feeds.add(name)
             log.info("%s: %d listings", name, len(got))
             jobs.extend(got)
-            ok.update({j.feed_name for j in got} or {name})
+            ok.update(read_feeds)
+            failed += len(expected - read_feeds)
         except Exception as e:  # noqa: BLE001 - one source failing is OK
             log.error("source %s failed: %s", name, e)
-            failed += 1
+            failed += len(expected) or 1
     return jobs, failed, ok
 
 
@@ -129,7 +138,7 @@ def run_profile(profile: dict, seen: dict[str, int], *, now: float,
                 first_run: bool, dry_run: bool, test_channel: str | None,
                 poster: SlackPoster | None, max_posts: int | None) -> dict:
     jobs, failed_sources, ok_sources = fetch_all(profile)
-    if failed_sources == len(profile["sources"]):
+    if not ok_sources:
         raise RuntimeError("every source failed")
     if first_run and failed_sources and not dry_run and not test_channel:
         # Seeding without a source would make it flood the channels later.

@@ -38,8 +38,10 @@ channel, change it there.
    **Adding a source:** write an adapter in `sources/`, register it in
    `sources/__init__.py` and `config.py`. The first time the bot reads it, it
    records the source's current jobs without posting, so there's no flood.
-   Each Jobright repo counts separately, so adding a repo to
-   `JOBRIGHT_INTERN_REPOS` is safe too.
+   Each Jobright and SpeedyApply repo counts separately, even if its
+   successful read returns no unique jobs. Adding a repo to
+   `JOBRIGHT_INTERN_REPOS` is safe too. On the first real run, any failed
+   feed prevents initialization until all configured feeds can be read.
 2. **Filter** (`filters.py`): US only (any US location counts), no
    advanced-degree-only roles (PhD, MBA, master's, law school), no full-time
    jobs, nothing posted more than 14 days ago.
