@@ -99,14 +99,16 @@ def normalize(job: "Job", now: float | None = None) -> "Job":
     return job
 
 
-def fetch_source(name: str, options: dict, session=None) -> list[Job]:
+def fetch_source(name: str, options: dict, session=None, *,
+                 successful_feeds: set[str] | None = None) -> list[Job]:
     """Dispatch to the adapter named `name`."""
     if name == "simplify":
         from sources import simplify
         return simplify.fetch(options["url"], session=session)
     if name == "jobright":
         from sources import jobright
-        return jobright.fetch(options["repos"], session=session)
+        return jobright.fetch(options["repos"], session=session,
+                              successful_feeds=successful_feeds)
     if name == "biotech":  # same listings.json format as SimplifyJobs
         from sources import simplify
         return simplify.fetch(options["url"], session=session, source="biotech",
@@ -117,7 +119,8 @@ def fetch_source(name: str, options: dict, session=None) -> list[Job]:
         return notify.fetch(options["url"], session=session)
     if name == "speedyapply":
         from sources import speedyapply
-        return speedyapply.fetch(options["repos"], session=session)
+        return speedyapply.fetch(options["repos"], session=session,
+                                 successful_feeds=successful_feeds)
     if name == "derec":
         from sources import derec
         return derec.fetch(options["url"], session=session)

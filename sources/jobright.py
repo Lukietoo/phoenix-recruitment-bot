@@ -105,7 +105,8 @@ def parse_readme(markdown: str, hint_category: str | None = None,
     return list(jobs.values())
 
 
-def fetch(repos: dict[str, str], session=None) -> list[Job]:
+def fetch(repos: dict[str, str], session=None, *,
+          successful_feeds: set[str] | None = None) -> list[Job]:
     """Fetch every repo. One failing repo is logged and skipped."""
     http = session or requests
     out: list[Job] = []
@@ -121,6 +122,10 @@ def fetch(repos: dict[str, str], session=None) -> list[Job]:
             log.error("jobright: %s failed: %s", repo, e)
             continue
         ok += 1
+        # A successful read counts even when the table is empty or
+        # every job was already contributed by another repository.
+        if successful_feeds is not None:
+            successful_feeds.add(f"jobright/{repo}")
         for job in jobs:
             job.feed = f"jobright/{repo}"
             first = by_id.get(job.id)
