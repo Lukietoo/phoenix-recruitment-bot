@@ -216,13 +216,15 @@ def is_us(job: Job) -> bool:
 
 
 _ADVANCED = re.compile(
-    r"\b(ph\.?\s?d|mba|master[’']?s|masters|doctoral|post-?doc)\b|\bms or phd\b|"
+    r"\b(ph\.?\s?d|m\.?b\.?a|master[’']?s|masters|doctoral|post-?doc)\b|\bms or phd\b|"
     r"\(graduate\)|\bgraduate (student|intern|internship)\b|\badvanced[- ]degree\b|"
     # law school (JD/LLM) roles
     r"\bll\.?m\b|\bj\.?d\.?(?!\s*edwards)(?=\W|$)|\blaw (clerk|student)s?\b|\b[123]L\b|\bpharm\.?d\b",
     re.I,
 )
-_BACHELOR = re.compile(r"\b(bs|ba|b\.s\.|bachelor[’']?s?|undergrad(uate)?)\b", re.I)
+# Stop at the letter boundary before the final period. Don't match the
+# "B.A." inside a dotted "M.B.A.".
+_BACHELOR = re.compile(r"\b((?<!\.)b\.?[as]|bachelor[’']?s?|undergrad(uate)?)\b", re.I)
 
 
 def title_is_advanced_degree_only(title: str) -> bool:

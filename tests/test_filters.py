@@ -50,6 +50,11 @@ def test_keep_if_any_location_is_us():
     ("Consulting & Analytics, MBA Intern - Summer 2027", True),
     ("Software Engineer Intern - BS or MS", False),
     ("ML Intern - BS/MS/PhD", False),
+    ("ML Intern - B.S./M.S./Ph.D.", False),
+    ("Research Intern (B.A. or Master's)", False),
+    ("Research Intern — B.S. or PhD", False),
+    ("Summer Associate (M.B.A.)", True),
+    ("PhD Intern, BSA team", True),
     ("Analytics Consulting Internship (Undergraduate)", False),
     ("Software Engineer Intern", False),
 ])
