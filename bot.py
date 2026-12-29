@@ -102,13 +102,16 @@ def mark_seen(seen: dict[str, int], c: Candidate, now: float) -> None:
 def refresh_seen(seen: dict[str, int], cands: list["Candidate"], now: float) -> int:
     """Jobs still listed keep their seen keys alive. Without this, a job with
     no posted date that stays listed 90+ days would be pruned and posted
-    again. Only keys older than SEEN_REFRESH_DAYS are touched, so seen.json
-    doesn't rewrite thousands of timestamps every run."""
+    again. Record newly observed location keys for an already-seen listing,
+    so a later feed update removing the original location cannot post it
+    twice. Old keys refresh only after SEEN_REFRESH_DAYS."""
     cutoff = now - config.SEEN_REFRESH_DAYS * 86400
     n = 0
     for c in cands:
+        if not any(k in seen for k in c.keys):
+            continue  # no existing identity; keep failed/overflow/new jobs retryable
         for k in c.keys:
-            if k in seen and seen[k] < cutoff:
+            if k not in seen or seen[k] < cutoff:
                 seen[k] = int(now)
                 n += 1
     return n
