@@ -78,12 +78,23 @@ def merge_seen(a: dict[str, int], b: dict[str, int]) -> dict[str, int]:
     return out
 
 
+def merge_file(other_path: str, path: str = config.SEEN_FILE,
+               now: float | None = None) -> dict[str, int]:
+    """Merge OTHER into seen.json and prune the result. The workflow resets
+    to main's (unpruned) seen.json before merging this run's copy, so without
+    pruning here old keys would come back every run and seen.json would only
+    ever grow."""
+    with open(other_path) as f:
+        other = json.loads(f.read() or "{}")
+    merged = prune(merge_seen(load_seen(path), other), now)
+    save_seen(merged, path)
+    return merged
+
+
 if __name__ == "__main__":
     # python state.py merge OTHER.json  -> merges OTHER.json into seen.json
     import sys
     if len(sys.argv) == 3 and sys.argv[1] == "merge":
-        with open(sys.argv[2]) as f:
-            other = json.loads(f.read() or "{}")
-        save_seen(merge_seen(load_seen(), other))
+        merge_file(sys.argv[2])
     else:
         sys.exit("usage: python state.py merge OTHER.json")
