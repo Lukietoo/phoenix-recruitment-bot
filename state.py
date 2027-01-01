@@ -3,6 +3,7 @@ import json
 import os
 import re
 import time
+from collections import defaultdict
 
 import config
 from sources import Job
@@ -45,6 +46,45 @@ def dedup_keys(job: Job) -> list[str]:
 def dedup_key(job: Job) -> str:
     """The primary key: company|title|first location."""
     return dedup_keys(job)[0]
+
+
+def company_variant(a: str, b: str) -> bool:
+    """True when two normalized company names are one employer written short
+    and long, e.g. "navy federal" / "navy federal credit union": one is the
+    other plus whole words. Excluded look-alikes stay apart ("bain" is a
+    consulting firm, "bain capital" isn't)."""
+    if a == b:
+        return True
+    short, long = sorted((a, b), key=len)
+    if not short or not long.startswith(short + " "):
+        return False
+    from classify import consulting_firm_name  # classify doesn't import state
+    return consulting_firm_name(short) == consulting_firm_name(long)
+
+
+class VariantIndex:
+    """Finds a key whose title and city match and whose company is a
+    short/long variant (company_variant), so a job one feed lists as
+    "Anduril" and another as "Anduril Industries" posts once. Exact-key
+    lookups stay in the seen dict; this only adds the looser match."""
+
+    def __init__(self, keys=()):
+        self._companies: dict[str, set[str]] = defaultdict(set)
+        for k in keys:
+            self.add(k)
+
+    def add(self, key: str) -> None:
+        company, sep, rest = key.partition("|")
+        if sep and not key.startswith("__"):
+            self._companies[rest].add(company)
+
+    def matches(self, keys: list[str]) -> bool:
+        for k in keys:
+            company, _, rest = k.partition("|")
+            if any(company_variant(company, other)
+                   for other in self._companies.get(rest, ())):
+                return True
+        return False
 
 
 def load_seen(path: str = config.SEEN_FILE) -> dict[str, int]:
