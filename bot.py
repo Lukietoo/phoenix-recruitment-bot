@@ -78,12 +78,14 @@ def fetch_all(profile: dict) -> tuple[list[Job], int, set[str]]:
 def evaluate(jobs: list[Job], now: float) -> list[Candidate]:
     """Dedup within the run, then filter and classify. Earlier sources win
     (Simplify is listed first, so its copy is kept)."""
-    out, taken = [], set()
+    out, taken, variants = [], set(), state.VariantIndex()
     for job in jobs:
         keys = state.dedup_keys(job)
-        if any(k in taken for k in keys):
+        if any(k in taken for k in keys) or variants.matches(keys):
             continue
         taken.update(keys)
+        for k in keys:
+            variants.add(k)
         reason = filters.reject_reason(job, now=now)
         category = None if reason else classify(job)
         if category is None and reason is None:
@@ -148,9 +150,21 @@ def run_profile(profile: dict, seen: dict[str, int], *, now: float,
         raise RuntimeError("a source failed on the first run; not seeding")
 
     evaluated = evaluate(jobs, now)
-    if not dry_run and not test_channel:
+    writes_state = not dry_run and not test_channel
+    # Seen before under a short/long company name ("Anduril" vs "Anduril
+    # Industries"): not new. Record its own keys so it stays known.
+    index = state.VariantIndex(seen)
+    variants = {id(c) for c in evaluated
+                if not any(k in seen for k in c.keys) and index.matches(c.keys)}
+    if writes_state:
         refresh_seen(seen, evaluated, now)
-    cands = [c for c in evaluated if not any(k in seen for k in c.keys)]
+        for c in evaluated:
+            if id(c) in variants:
+                mark_seen(seen, c, now)
+    if variants:
+        log.info("%d jobs already seen under another company name", len(variants))
+    cands = [c for c in evaluated
+             if id(c) not in variants and not any(k in seen for k in c.keys)]
     rejected = [c for c in cands if c.reject_reason]
     new = sorted((c for c in cands if c.category), key=_sort_key)
     log.info("%d new jobs pass filters, %d new jobs filtered out",
@@ -158,7 +172,6 @@ def run_profile(profile: dict, seen: dict[str, int], *, now: float,
 
     stats = {"posted": 0, "failed": 0, "overflow": 0, "seeded": 0,
              "failed_sources": failed_sources, "sheet_rows": [], "sheet_only": 0}
-    writes_state = not dry_run and not test_channel
     if writes_state:
         for c in rejected:  # never re-check filtered-out jobs
             mark_seen(seen, c, now)
