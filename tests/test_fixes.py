@@ -123,10 +123,12 @@ def test_merge_seen_keeps_both_and_newest():
 
 def test_merge_cli(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
-    (tmp_path / "seen.json").write_text(json.dumps({"a": 1}))
-    (tmp_path / "other.json").write_text(json.dumps({"b": 2}))
-    import subprocess, sys, pathlib
+    import subprocess, sys, pathlib, time
+    # Recent timestamps: the merge also prunes keys older than SEEN_PRUNE_DAYS.
+    a, b = int(time.time()) - 1, int(time.time())
+    (tmp_path / "seen.json").write_text(json.dumps({"a": a}))
+    (tmp_path / "other.json").write_text(json.dumps({"b": b}))
     root = pathlib.Path(__file__).resolve().parents[1]
     subprocess.run([sys.executable, str(root / "state.py"), "merge", "other.json"],
                    check=True, cwd=tmp_path, env={"PYTHONPATH": str(root)})
-    assert json.loads((tmp_path / "seen.json").read_text()) == {"a": 1, "b": 2}
+    assert json.loads((tmp_path / "seen.json").read_text()) == {"a": a, "b": b}
